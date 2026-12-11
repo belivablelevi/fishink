@@ -29,6 +29,7 @@ Vanilla HTML5/Canvas/JS - no framework, no bundler:
 - `js/render.js` - canvas drawing
 - `js/ui.js`, `js/startscreen.js` - build/upgrade menus, account screens
 - `js/save.js`, `js/cloud.js`, `js/leaderboard.js` - local save, cloud sync, leaderboard (Supabase backend - see `leaderboard/SETUP.md`)
+- `js/mainmenu.js` - the beach title screen
 - `js/main.js` - bootstraps the game and the render/sim loop
 
 ## Credits

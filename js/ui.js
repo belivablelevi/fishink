@@ -1,6 +1,6 @@
 // Fish INK Factory - build/upgrades menu (DOM overlay, tabbed Godot-style)
 
-let buildMenuEl, buildPanelEl, upgradesPanelEl, fishIndexPanelEl, statsPanelEl, controlsPanelEl, researchPanelEl, prestigePanelEl, menuCashEl;
+let buildMenuEl, buildPanelEl, upgradesPanelEl, fishIndexPanelEl, statsPanelEl, researchPanelEl, prestigePanelEl, menuCashEl;
 let leaderboardPanelEl;
 
 function updateCloudStatusUI() {
@@ -414,7 +414,6 @@ function initBuildMenu() {
   upgradesPanelEl  = document.getElementById('upgradesPanel');
   fishIndexPanelEl = document.getElementById('fishIndexPanel');
   statsPanelEl     = document.getElementById('statsPanel');
-  controlsPanelEl  = document.getElementById('controlsPanel');
   researchPanelEl  = document.getElementById('researchPanel');
   prestigePanelEl  = document.getElementById('prestigePanel');
   menuCashEl       = document.getElementById('menuCash');
@@ -428,7 +427,6 @@ function initBuildMenu() {
   renderBuildPanel();
   renderUpgradesPanel();
   renderFishIndexPanel();
-  renderControlsPanel();
   renderResearchPanel();
   renderPrestigePanel();
 }
@@ -1181,9 +1179,8 @@ function renderStatsPanel() {
 }
 
 
-// ─── Controls tab - full keybind cheat-sheet ───────────────────────────────
-// Static reference content (rendered once at init, see initBuildMenu) - none
-// of this depends on live game state, unlike the other tabs.
+// ─── Controls - full keybind cheat-sheet ───────────────────────────────────
+// Static reference content, shown by the Controls sign on the beach menu.
 // Each row's `combo` is a list of chords; keys within a chord are pressed
 // together ("+"), separate chords are alternatives ("or") - e.g.
 // [['Ctrl','Shift','Z']] renders "Ctrl + Shift + Z", while [['Q'],['E']]
@@ -1193,6 +1190,7 @@ const CONTROL_GROUPS = [
     label: 'Movement & Fishing', color: '#7ec8e3',
     rows: [
       [[['W'], ['A'], ['S'], ['D']], 'Walk around (arrow keys work too)'],
+      [[['Esc']], 'Open or close the beach menu (when nothing else is open)'],
       [[['Left Click']], 'Cast your line at water in range. Click again to reel in.'],
       [[['Left Click']], 'Drop a held fish onto a belt you’re hovering'],
       [[['E']], 'Hovering a Sorter / Recycler / Packer / Crate / Teleporter / Machine: open its settings popup (works from anywhere on the map)'],
@@ -1238,51 +1236,14 @@ const CONTROL_GROUPS = [
   },
 ];
 
-function renderControlsPanel() {
-  if (!controlsPanelEl) return;
-  controlsPanelEl.innerHTML = '';
-
-  const hint = document.createElement('div');
-  hint.className = 'panel-hint';
-  hint.textContent = 'Every keybind and combo, grouped by what you’re doing';
-  controlsPanelEl.appendChild(hint);
-
-  const replayRow = document.createElement('div');
-  replayRow.className = 'upgrade-row';
-  replayRow.innerHTML = '<div class="upgrade-info"><div class="name">Fishing tutorial</div><div class="desc">Replay the basics: casting, dropping fish on a belt, selling</div></div>';
-  const replayBtn = document.createElement('button');
-  replayBtn.className = 'upgrade-buy';
-  replayBtn.textContent = 'Replay';
-  replayBtn.addEventListener('click', () => { replayTutorial(); });
-  replayRow.appendChild(replayBtn);
-  controlsPanelEl.appendChild(replayRow);
-
-  const howRow = document.createElement('div');
-  howRow.className = 'upgrade-row';
-  howRow.innerHTML = '<div class="upgrade-info"><div class="name">How to play</div><div class="desc">Every tutorial step in one place, any time (also the ? button, top-left)</div></div>';
-  const howBtn = document.createElement('button');
-  howBtn.className = 'upgrade-buy';
-  howBtn.textContent = 'Open';
-  howBtn.addEventListener('click', () => { exitBuildMode(); toggleHowTo(true); });
-  howRow.appendChild(howBtn);
-  controlsPanelEl.appendChild(howRow);
-
-  const tourRow = document.createElement('div');
-  tourRow.className = 'upgrade-row';
-  tourRow.innerHTML = '<div class="upgrade-info"><div class="name">Island tour</div><div class="desc">A quick guide to the boat, other islands, treasure pots and Ocean Expansion</div></div>';
-  const tourBtn = document.createElement('button');
-  tourBtn.className = 'upgrade-buy';
-  tourBtn.textContent = 'Start';
-  tourBtn.addEventListener('click', () => { exitBuildMode(); startExploreTour(true); });
-  tourRow.appendChild(tourBtn);
-  controlsPanelEl.appendChild(tourRow);
-
+// The grouped keybind list.
+function appendControlGroups(container) {
   for (const group of CONTROL_GROUPS) {
     const divider = document.createElement('div');
     divider.className = 'cat-divider';
     divider.style.setProperty('--cat-color', group.color);
     divider.innerHTML = `<span class="cat-dot"></span>${group.label}`;
-    controlsPanelEl.appendChild(divider);
+    container.appendChild(divider);
 
     for (const [combo, desc] of group.rows) {
       const row = document.createElement('div');
@@ -1297,7 +1258,7 @@ function renderControlsPanel() {
       descEl.textContent = desc;
       row.appendChild(keysEl);
       row.appendChild(descEl);
-      controlsPanelEl.appendChild(row);
+      container.appendChild(row);
     }
   }
 }

@@ -1,0 +1,734 @@
+// Fish INK Factory - title screen
+//
+// A hand-painted pixel beach with a wooden signpost for the menu. Everything is
+// drawn in code at a small resolution and scaled up with hard edges, so it
+// matches the chunky look of the game without any new image files.
+
+const MM = {
+  open: false,
+  canvas: null, ctx: null,
+  back: null,           // cached sky + sea + sand that never moves
+  W: 0, H: 0,
+  horizon: 0, shoreY: 0,
+  raf: 0, t: 0, last: 0,
+  fish: null, nextFish: 1.5,
+  onPlay: null,
+  wired: false,
+};
+
+// Small seeded random so shells, speckles and wood grain stay put between
+// frames and resizes.
+function _mmRand(seed) {
+  let s = seed >>> 0;
+  return () => {
+    s = (s + 0x6D2B79F5) >>> 0;
+    let t = Math.imul(s ^ (s >>> 15), 1 | s);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function _mmRect(g, color, x, y, w, h) {
+  g.fillStyle = color;
+  g.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
+}
+
+// A filled circle built from rows of pixels (ctx.arc would anti-alias).
+function _mmBlob(g, color, cx, cy, rx, ry = rx) {
+  g.fillStyle = color;
+  for (let y = -ry; y <= ry; y++) {
+    const half = Math.round(rx * Math.sqrt(Math.max(0, 1 - (y * y) / (ry * ry + ry * 0.8))));
+    g.fillRect(Math.round(cx - half), Math.round(cy + y), half * 2 + 1, 1);
+  }
+}
+
+// Wobbly line where the sand starts.
+function _mmShore(x) {
+  return MM.shoreY + Math.round(Math.sin(x * 0.045) * 3 + Math.sin(x * 0.013 + 2) * 4);
+}
+
+// ─── Static backdrop ─────────────────────────────────────────────────────────
+function _mmBands(g, colors, top, bottom) {
+  const h = (bottom - top) / colors.length;
+  colors.forEach((c, i) => {
+    const y = Math.round(top + i * h);
+    _mmRect(g, c, 0, y, MM.W, Math.ceil(h) + 1);
+    // Checkerboard rows soften the step into the band above.
+    if (i === 0) return;
+    for (let x = 0; x < MM.W; x += 2) {
+      _mmRect(g, c, x, y - 1, 1, 1);
+      _mmRect(g, c, x + 1, y - 2, 1, 1);
+    }
+  });
+}
+
+function _mmPaintBackdrop() {
+  const { W, H, horizon } = MM;
+  const back = MM.back || (MM.back = document.createElement('canvas'));
+  back.width = W; back.height = H;
+  const g = back.getContext('2d');
+  const rnd = _mmRand(7);
+
+  _mmBands(g, ['#63a9d1', '#78bcd8', '#97d0da', '#bfe2d3', '#eee8bd', '#fbd9a0'], 0, horizon);
+
+  // Sun
+  const sx = Math.round(W * 0.82), sy = Math.round(horizon * 0.38);
+  _mmBlob(g, 'rgba(255,240,180,0.35)', sx, sy, 17);
+  _mmBlob(g, '#ffe9a0', sx, sy, 12);
+  _mmBlob(g, '#fff6cc', sx - 2, sy - 2, 7);
+
+  _mmBands(g, ['#2f6c93', '#337b9d', '#3b8ea7', '#48a4ae', '#5dbbb3', '#80d0bb'], horizon, MM.shoreY + 12);
+
+  // Far away island with two tiny palms
+  const ix = Math.round(W * 0.2);
+  _mmBlob(g, '#4f7d68', ix, horizon + 2, 24, 7);
+  _mmRect(g, '#2f6c93', ix - 26, horizon + 3, 53, 8);
+  _mmRect(g, '#d9c58c', ix - 24, horizon + 1, 49, 2);
+  for (const [dx, h] of [[-6, 11], [8, 8]]) {
+    _mmRect(g, '#5b4630', ix + dx, horizon - 4 - h, 1, h);
+    _mmRect(g, '#39664f', ix + dx - 4, horizon - 4 - h, 9, 2);
+    _mmRect(g, '#39664f', ix + dx - 2, horizon - 6 - h, 5, 2);
+  }
+
+  // Sand, filled column by column so the water edge can wobble
+  for (let x = 0; x < W; x++) {
+    const y = _mmShore(x);
+    _mmRect(g, '#c4a56c', x, y, 1, H - y);
+    _mmRect(g, '#e6c98c', x, y + 7 + ((x >> 1) % 2), 1, H - y);
+    _mmRect(g, '#efd69c', x, y + 22 + Math.round(Math.sin(x * 0.03) * 4), 1, H - y);
+  }
+  const sandTop = MM.shoreY + 10;
+  const speckles = Math.round(W * (H - sandTop) / 22);
+  for (let i = 0; i < speckles; i++) {
+    const x = rnd() * W, y = sandTop + rnd() * (H - sandTop);
+    _mmRect(g, rnd() > 0.5 ? '#d4b173' : '#fbe9b8', x, y, 1, 1);
+  }
+
+  // Footprints wandering up from the bottom edge
+  for (let i = 0; i < 7; i++) {
+    const x = W * 0.34 - i * 7 + (i % 2) * 5, y = H - 6 - i * ((H - sandTop) / 11);
+    _mmRect(g, '#cfab6c', x, y, 3, 4);
+    _mmRect(g, '#cfab6c', x, y - 2, 2, 1);
+  }
+
+  // Shells, pebbles and starfish
+  for (let i = 0; i < 14; i++) {
+    const x = Math.round(rnd() * W), y = Math.round(sandTop + 4 + rnd() * (H - sandTop - 8));
+    const kind = rnd();
+    if (kind < 0.4) {
+      _mmRect(g, '#a98f66', x, y + 2, 5, 1);
+      _mmRect(g, '#fff1e0', x, y, 5, 2);
+      _mmRect(g, '#fff1e0', x + 1, y - 1, 3, 1);
+      _mmRect(g, '#e9a99a', x + 2, y - 1, 1, 3);
+    } else if (kind < 0.75) {
+      _mmRect(g, '#9b8d7c', x, y, 3, 2);
+      _mmRect(g, '#d8cdbc', x, y, 1, 1);
+    } else {
+      _mmRect(g, '#d8663c', x - 3, y, 7, 1);
+      _mmRect(g, '#d8663c', x, y - 3, 1, 5);
+      _mmRect(g, '#d8663c', x - 2, y + 2, 1, 2);
+      _mmRect(g, '#d8663c', x + 2, y + 2, 1, 2);
+      _mmRect(g, '#d8663c', x - 1, y - 1, 3, 3);
+      _mmRect(g, '#f6a56a', x, y, 1, 1);
+    }
+  }
+}
+
+// ─── Moving things ───────────────────────────────────────────────────────────
+function _mmClouds(g, t) {
+  const rnd = _mmRand(21);
+  for (let i = 0; i < 4; i++) {
+    const speed = 1.2 + rnd() * 2;
+    const span = MM.W + 90;
+    const x = ((rnd() * span + t * speed) % span) - 45;
+    const y = Math.round(8 + rnd() * MM.horizon * 0.5);
+    _mmBlob(g, '#fdf7e6', x, y, 13, 4);
+    _mmBlob(g, '#fdf7e6', x - 5, y - 3, 7, 5);
+    _mmBlob(g, '#fdf7e6', x + 6, y - 2, 6, 4);
+    _mmRect(g, '#e4e7dc', x - 11, y + 3, 23, 1);
+  }
+}
+
+function _mmGulls(g, t) {
+  for (let i = 0; i < 3; i++) {
+    const x = ((t * (7 + i * 2) + i * 130) % (MM.W + 40)) - 20;
+    const y = MM.horizon * (0.5 + i * 0.12) + Math.sin(t * 0.9 + i) * 4;
+    const up = Math.sin(t * 5 + i * 2) > 0 ? 1 : 0;
+    _mmRect(g, '#f7f4ea', x, y, 2, 1);
+    _mmRect(g, '#f7f4ea', x - 3, y - up, 3, 1);
+    _mmRect(g, '#f7f4ea', x + 2, y - up, 3, 1);
+    _mmRect(g, '#4a5568', x - 4, y - up, 1, 1);
+    _mmRect(g, '#4a5568', x + 5, y - up, 1, 1);
+  }
+}
+
+function _mmSea(g, t) {
+  const { W, horizon, shoreY } = MM;
+  const depth = shoreY - horizon - 6;
+  const rnd = _mmRand(33);
+  const dashes = Math.round(W * depth / 260);
+  for (let i = 0; i < dashes; i++) {
+    const k = rnd();                       // 0 = far, 1 = near
+    const y = horizon + 3 + Math.round(k * depth);
+    const x = ((rnd() * W + t * (2 + k * 6)) % W);
+    if (Math.sin(t * 1.4 + i) < -0.2) continue;
+    _mmRect(g, 'rgba(220,245,235,0.45)', x, y, 2 + k * 6, 1);
+  }
+  // Sun glitter
+  const sx = Math.round(W * 0.82);
+  for (let i = 0; i < 26; i++) {
+    const y = horizon + 2 + Math.round((i / 26) * depth * 0.8);
+    const wob = Math.sin(t * 2.3 + i * 1.7) * (3 + i * 0.4);
+    if (Math.sin(t * 3 + i * 2.9) > -0.3) _mmRect(g, '#ffefb4', sx + wob - 2, y, 3 + (i % 3), 1);
+  }
+}
+
+function _mmSailboat(g, t) {
+  const x = Math.round(MM.W * 0.27);
+  const y = Math.round(MM.horizon + (MM.shoreY - MM.horizon) * 0.22 + Math.sin(t * 1.3) * 1.5);
+  _mmRect(g, '#4b3320', x, y - 22, 1, 22);
+  for (let i = 0; i < 18; i++) _mmRect(g, i % 6 < 3 ? '#fff3da' : '#e8745a', x + 2, y - 21 + i, 1 + i * 0.7, 1);
+  for (let i = 0; i < 12; i++) _mmRect(g, '#f5e6c4', x - 1 - i * 0.6, y - 15 + i, 1 + i * 0.6, 1);
+  _mmRect(g, '#c0392b', x + 1, y - 23, 5, 2);
+  _mmRect(g, '#7a4a2a', x - 11, y, 25, 2);
+  _mmRect(g, '#5c361d', x - 9, y + 2, 21, 2);
+  _mmRect(g, '#3f2513', x - 6, y + 4, 15, 1);
+  _mmRect(g, 'rgba(230,250,245,0.7)', x - 14, y + 5, 31, 1);
+}
+
+// A fish that leaps out of the water every few seconds, using the game's sheet.
+function _mmJumpingFish(g, t, dt) {
+  if (!MM.fish) {
+    MM.nextFish -= dt;
+    if (MM.nextFish <= 0 && typeof FISH !== 'undefined' && IMAGES.fishes) {
+      const pick = FISH[Math.floor(Math.random() * 40)];
+      MM.fish = {
+        sx: pick.sx, sy: pick.sy, age: 0,
+        x: MM.W * (0.3 + Math.random() * 0.3),
+        y: MM.horizon + (MM.shoreY - MM.horizon) * (0.45 + Math.random() * 0.3),
+        dir: Math.random() < 0.5 ? -1 : 1,
+      };
+    }
+    return;
+  }
+  const f = MM.fish;
+  f.age += dt;
+  const k = f.age / 1.1;
+  const splash = (x, age) => {
+    if (age < 0 || age > 0.45) return;
+    const r = 3 + age * 24;
+    for (const dx of [-r, -r / 2, r / 2, r]) {
+      _mmRect(g, '#eafaf5', x + dx, f.y - Math.max(0, Math.sin(age * 7)) * (8 - Math.abs(dx) / 3), 1, 2);
+    }
+    _mmRect(g, 'rgba(234,250,245,0.7)', x - r, f.y + 1, r * 2, 1);
+  };
+  splash(f.x, f.age);
+  splash(f.x + f.dir * 34, f.age - 1.1);
+  if (k <= 1) {
+    g.save();
+    g.translate(Math.round(f.x + f.dir * 34 * k), Math.round(f.y - Math.sin(k * Math.PI) * 26));
+    g.scale(f.dir, 1);
+    g.rotate((k - 0.5) * 1.8);
+    g.drawImage(IMAGES.fishes, f.sx * 32, f.sy * 32, 32, 32, -10, -10, 20, 20);
+    g.restore();
+  }
+  if (f.age > 1.6) { MM.fish = null; MM.nextFish = 2 + Math.random() * 4; }
+}
+
+function _mmFoam(g, t) {
+  const surge = Math.sin(t * 0.9) * 3.5;
+  for (let x = 0; x < MM.W; x++) {
+    const y = _mmShore(x);
+    const edge = y + Math.round(surge + Math.sin(x * 0.12 + t * 1.5));
+    if (edge > y - 1) _mmRect(g, '#80d0bb', x, y - 1, 1, edge - y + 1);
+    _mmRect(g, '#f4fdf6', x, edge, 1, 2);
+    if ((x + Math.floor(t * 3)) % 7 < 3) _mmRect(g, 'rgba(244,253,246,0.6)', x, edge - 4, 1, 1);
+  }
+}
+
+// Wooden pier on the right with the fisher sitting on the end of it.
+function _mmDock(g, t) {
+  // Further out on short screens, where the signs sit two wide and would
+  // otherwise hide the bobber.
+  const left = Math.round(MM.W * (window.innerHeight <= 520 ? 0.84 : 0.74));
+  // Build the pier clear of the highest bit of shoreline near it, so the posts
+  // and the bobber are always in the sea, even when the foam rolls out.
+  let shore = MM.H;
+  for (let x = left - 35; x < MM.W; x++) shore = Math.min(shore, _mmShore(x));
+  const top = shore - 27;
+  for (let x = left + 4; x < MM.W; x += 18) {
+    _mmRect(g, '#4a2f1b', x, top + 4, 4, 18);
+    _mmRect(g, '#6d472a', x, top + 4, 1, 18);
+    _mmRect(g, 'rgba(244,253,246,0.5)', x - 2, top + 21 + Math.round(Math.sin(t * 2 + x)), 8, 1);
+  }
+  _mmRect(g, '#5c3b22', left, top + 4, MM.W - left, 3);
+  for (let x = left; x < MM.W; x += 7) {
+    _mmRect(g, '#a9774a', x, top, 6, 5);
+    _mmRect(g, '#c79460', x, top, 6, 1);
+    _mmRect(g, '#7d5533', x + 6, top, 1, 5);
+    _mmRect(g, '#4a2f1b', x + 2, top + 2, 1, 1);
+  }
+
+  // The fisher, in the same hat and vest as the in-game character
+  const px = left + 7, py = top + Math.round(Math.sin(t * 1.6) * 0.6);
+  _mmRect(g, '#3e4a28', px - 6, py + 1, 3, 9);
+  _mmRect(g, '#3e4a28', px - 1, py + 1, 3, 8);
+  _mmRect(g, '#1f1f14', px - 7, py + 9, 4, 2);
+  _mmRect(g, '#2a1808', px - 5, py - 12, 12, 14);
+  _mmRect(g, '#a8916a', px - 4, py - 11, 10, 12);
+  _mmRect(g, '#2a6a78', px - 4, py - 11, 3, 8);
+  _mmRect(g, '#f0c880', px - 7, py - 5, 4, 3);
+  _mmRect(g, '#f0d090', px - 3, py - 19, 8, 8);
+  _mmRect(g, '#1a1a2a', px - 2, py - 16, 2, 2);
+  _mmRect(g, '#8a7550', px - 5, py - 21, 12, 2);
+  _mmRect(g, '#a8916a', px - 3, py - 25, 8, 4);
+  _mmRect(g, '#6e5c3e', px - 3, py - 22, 8, 1);
+
+  // Rod, line and bobber
+  const tipX = px - 28, tipY = py - 22;
+  for (let i = 0; i <= 22; i++) _mmRect(g, '#4b3320', px - 7 - i * 0.95, py - 4 - i * 0.82, 2, 1);
+  const water = top + 14;
+  const bobY = water + Math.round(Math.sin(t * 2.2) * 1.2);
+  for (let y = tipY; y < bobY - 2; y += 1) _mmRect(g, 'rgba(255,255,255,0.65)', tipX, y, 1, 1);
+  // Only the top of the bobber shows: the rest is under the surface
+  _mmRect(g, '#e8483a', tipX - 1, bobY - 3, 3, 3);
+  _mmRect(g, '#fff6e6', tipX - 2, bobY, 5, 1);
+  _mmRect(g, 'rgba(232,72,58,0.3)', tipX - 1, water + 2, 3, 2);
+  // Rings spreading out from it
+  for (const phase of [0, 0.5]) {
+    const k = (t * 0.55 + phase) % 1;
+    const r = Math.round(3 + k * 8);
+    const ring = `rgba(234,250,245,${(0.85 * (1 - k)).toFixed(2)})`;
+    _mmRect(g, ring, tipX - r, water + 1, 3, 1);
+    _mmRect(g, ring, tipX + r - 2, water + 1, 3, 1);
+    _mmRect(g, ring, tipX - r / 2, water + 1 + Math.ceil(r / 4), r, 1);
+  }
+}
+
+function _mmPalm(g, t) {
+  const baseX = Math.round(MM.W * 0.09), baseY = Math.round(MM.H * 0.9);
+  const height = Math.round(Math.min(MM.H * 0.6, MM.W * 0.42));
+  const sway = Math.sin(t * 0.8) * 2;
+  _mmBlob(g, 'rgba(120,90,50,0.3)', baseX + 6, baseY + 1, 20, 4);
+  let tx = baseX, ty = baseY;
+  for (let i = 0; i <= height; i++) {
+    const k = i / height;
+    tx = baseX + Math.round(k * k * 20 + sway * k);
+    ty = baseY - i;
+    const w = Math.round(8 - k * 4);
+    _mmRect(g, i % 6 < 2 ? '#6e4a2c' : '#96693f', tx - w / 2, ty, w, 1);
+    _mmRect(g, '#b98a58', tx - w / 2, ty, 1, 1);
+  }
+  const frond = (angle, len, color, dark) => {
+    for (let i = 0; i < len; i++) {
+      const k = i / len;
+      const x = tx + Math.cos(angle) * i + sway * k * 2;
+      const y = ty + Math.sin(angle) * i + k * k * len * 0.55;
+      const w = Math.max(1, Math.round(Math.sin(k * Math.PI) * 6));
+      _mmRect(g, color, x, y - 1, 2, 2);
+      if (i % 2 === 0) _mmRect(g, dark, x, y + 1, 1, w);
+      else _mmRect(g, color, x, y - 1 - w / 2, 1, w / 2);
+    }
+  };
+  const len = Math.round(height * 0.42);
+  frond(-2.9, len, '#4f9a4a', '#35743a');
+  frond(-0.25, len, '#4f9a4a', '#35743a');
+  frond(-2.1, len * 0.9, '#63b455', '#3f8a42');
+  frond(-1.0, len * 0.95, '#63b455', '#3f8a42');
+  frond(-1.6, len * 0.6, '#7cc65f', '#4f9a4a');
+  _mmBlob(g, '#6b4423', tx - 3, ty + 4, 3);
+  _mmBlob(g, '#7d522c', tx + 3, ty + 5, 3);
+}
+
+// Sandcastle, towel, frog and a crab on the beach.
+function _mmBeachStuff(g, t) {
+  const { W, H } = MM;
+
+  const cx = Math.round(W * 0.8), cy = Math.round(H * 0.9);
+  _mmRect(g, 'rgba(120,90,50,0.3)', cx - 17, cy, 38, 3);
+  _mmRect(g, '#d9b676', cx - 12, cy - 9, 25, 9);
+  for (const dx of [-17, 11]) {
+    _mmRect(g, '#d9b676', cx + dx, cy - 15, 8, 15);
+    _mmRect(g, '#efd69c', cx + dx, cy - 15, 2, 15);
+    for (let i = 0; i < 8; i += 3) _mmRect(g, '#d9b676', cx + dx + i, cy - 17, 2, 2);
+  }
+  _mmRect(g, '#d9b676', cx - 5, cy - 19, 11, 10);
+  for (let i = 0; i < 11; i += 4) _mmRect(g, '#d9b676', cx - 5 + i, cy - 21, 3, 2);
+  _mmRect(g, '#8a6a3e', cx - 2, cy - 6, 5, 6);
+  _mmRect(g, '#5b4630', cx, cy - 30, 1, 10);
+  const flap = Math.round(Math.sin(t * 4));
+  _mmRect(g, '#e8483a', cx + 1, cy - 30, 7, 3);
+  _mmRect(g, '#e8483a', cx + 8, cy - 30 + flap, 2, 3);
+
+  const tx = Math.round(W * 0.56), ty = Math.round(H * 0.93);
+  for (let i = 0; i < 8; i++) {
+    _mmRect(g, i % 2 ? '#fff0d4' : '#e8745a', tx - i, ty + i * 2 - 8, 40, 2);
+  }
+
+  const img = IMAGES.frog_green;
+  if (img) {
+    const croaking = t % 6 > 4.6;
+    const col = (croaking ? 4 : 0) + Math.floor(t * (croaking ? 6 : 2)) % 3;
+    const fx = Math.round(W * 0.2), fy = Math.round(H * 0.9);
+    _mmBlob(g, 'rgba(120,90,50,0.3)', fx, fy + 6, 9, 2);
+    g.drawImage(img, col * 32, 0, 32, 32, fx - 16, fy - 16, 32, 32);
+  }
+
+  // Crab scuttles back and forth, pausing at each end
+  const swing = Math.max(-1, Math.min(1, Math.sin(t * 0.35) * 1.4));
+  const x = Math.round(W * 0.4 + swing * W * 0.1), y = Math.round(H * 0.84);
+  const moving = Math.abs(swing) < 1;
+  const step = moving ? Math.floor(t * 9) % 2 : 0;
+  _mmRect(g, 'rgba(120,90,50,0.3)', x - 6, y + 5, 13, 2);
+  for (const side of [-1, 1]) {
+    for (let i = 0; i < 3; i++) _mmRect(g, '#a8382c', x + side * (5 + i * 2), y + 2 + ((i + step) % 2), 1, 3);
+    _mmRect(g, '#d9503e', x + side * 7 - 1, y - 4 - (moving ? 0 : Math.floor(t * 3) % 2), 4, 3);
+  }
+  _mmRect(g, '#d9503e', x - 5, y, 11, 5);
+  _mmRect(g, '#f07a5e', x - 4, y, 9, 1);
+  for (const side of [-2, 2]) {
+    _mmRect(g, '#a8382c', x + side, y - 2, 1, 2);
+    _mmRect(g, '#1a1a2a', x + side, y - 3, 1, 1);
+  }
+}
+
+// ─── Logo ────────────────────────────────────────────────────────────────────
+// Hand-plotted letters, painted straight onto the sky with a splash of ink.
+const MM_GLYPHS = {
+  F: ['1111111', '1111111', '1100000', '1100000', '1111110', '1111110', '1100000', '1100000', '1100000', '1100000', '1100000'],
+  I: ['111111', '111111', '001100', '001100', '001100', '001100', '001100', '001100', '001100', '111111', '111111'],
+  S: ['0111111', '1111111', '1100000', '1100000', '1111110', '0111111', '0000011', '0000011', '0000011', '1111111', '1111110'],
+  H: ['1100011', '1100011', '1100011', '1100011', '1111111', '1111111', '1100011', '1100011', '1100011', '1100011', '1100011'],
+  N: ['11000011', '11100011', '11100011', '11110011', '11010011', '11011011', '11001011', '11001111', '11000111', '11000111', '11000011'],
+  K: ['11000011', '11000111', '11001110', '11011100', '11111000', '11110000', '11111000', '11011100', '11001110', '11000111', '11000011'],
+};
+
+// One letter at double size with rounded corners, a dark outline and a shadow.
+function _mmLetter(ch, bands) {
+  const rows = MM_GLYPHS[ch];
+  const w = rows[0].length * 2, h = rows.length * 2;
+  const cell = (x, y) => rows[y >> 1]?.[x >> 1] === '1';
+  const solid = (x, y) => {
+    if (x < 0 || y < 0 || x >= w || y >= h || !cell(x, y)) return false;
+    const dx = x % 2 ? 1 : -1, dy = y % 2 ? 1 : -1;
+    return cell(x + dx, y) || cell(x, y + dy);   // trims the outer corners
+  };
+  const near = (x, y) => {
+    for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) if (solid(x + i, y + j)) return true;
+    return false;
+  };
+  const c = document.createElement('canvas');
+  c.width = w + 4; c.height = h + 5;
+  const g = c.getContext('2d');
+  for (let y = -1; y <= h; y++) {
+    for (let x = -1; x <= w; x++) if (near(x, y)) _mmRect(g, 'rgba(30,45,75,0.35)', x + 3, y + 4, 1, 1);
+  }
+  for (let y = -1; y <= h; y++) {
+    for (let x = -1; x <= w; x++) {
+      if (!near(x, y)) continue;
+      let color = '#2a1a16';
+      if (solid(x, y)) color = solid(x, y - 1) ? bands[Math.floor(y / h * bands.length)] : '#ffffff';
+      _mmRect(g, color, x + 1, y + 1, 1, 1);
+    }
+  }
+  return c;
+}
+
+function _mmLogoParts() {
+  const letters = [];
+  let x = 8;
+  for (const [word, bands] of [['FISH', ['#fff0b8', '#ffc75a', '#f2764f']], ['INK', ['#ffffff', '#e4f6f4', '#a6d9e0']]]) {
+    for (const ch of word) {
+      const img = _mmLetter(ch, bands);
+      letters.push({ img, x });
+      x += img.width - 4 + 3;
+    }
+    x += 7;
+  }
+  return letters;
+}
+
+function _mmDrawLogo(t) {
+  const c = document.getElementById('mmLogo');
+  const g = c.getContext('2d');
+  g.imageSmoothingEnabled = false;
+  g.clearRect(0, 0, c.width, c.height);
+  const letters = MM.letters || (MM.letters = _mmLogoParts());
+
+  // Ink splash behind "INK"
+  const ink = '#2c3568';
+  _mmBlob(g, ink, 107, 24, 30, 15);
+  for (const [x, y, r] of [[83, 14, 6], [95, 11, 7], [118, 10, 6], [131, 20, 7], [126, 35, 7], [103, 36, 7], [85, 32, 5],
+    [77, 8, 2], [141, 8, 2], [146, 29, 1], [76, 41, 1]]) _mmBlob(g, ink, x, y, r);
+  for (const [x, len] of [[91, 9], [110, 6], [121, 11]]) {
+    const drip = len + Math.round(Math.sin(t * 1.1 + x));
+    _mmRect(g, ink, x, 36, 3, drip);
+    _mmBlob(g, ink, x + 1, 36 + drip, 2);
+  }
+  _mmRect(g, '#6672ad', 90, 11, 5, 1);
+
+  letters.forEach((l, i) => g.drawImage(l.img, l.x, 11 + Math.round(Math.sin(t * 2 - i * 0.8))));
+}
+
+// Whole-number scaling keeps every logo pixel the same size.
+function _mmSizeLogo() {
+  const scale = Math.max(2, Math.round(Math.min(window.innerWidth * 0.92 / 150, window.innerHeight * 0.24 / 50)));
+  const c = document.getElementById('mmLogo');
+  c.style.width = `${150 * scale}px`;
+  c.style.height = `${50 * scale}px`;
+}
+
+function _mmDraw(dt) {
+  const g = MM.ctx, t = MM.t;
+  g.imageSmoothingEnabled = false;
+  g.drawImage(MM.back, 0, 0);
+  _mmClouds(g, t);
+  _mmGulls(g, t);
+  _mmSea(g, t);
+  _mmSailboat(g, t);
+  _mmJumpingFish(g, t, dt);
+  _mmFoam(g, t);
+  _mmDock(g, t);
+  _mmPalm(g, t);
+  _mmBeachStuff(g, t);
+  _mmDrawLogo(t);
+}
+
+function _mmResize() {
+  const vw = window.innerWidth, vh = window.innerHeight;
+  const scale = Math.max(2, Math.round(Math.min(vw / 360, vh / 220)));
+  MM.W = Math.ceil(vw / scale);
+  MM.H = Math.ceil(vh / scale);
+  MM.canvas.width = MM.W;
+  MM.canvas.height = MM.H;
+  MM.canvas.style.width = `${MM.W * scale}px`;
+  MM.canvas.style.height = `${MM.H * scale}px`;
+  MM.horizon = Math.round(MM.H * 0.4);
+  MM.shoreY = Math.round(MM.H * 0.67);
+  _mmPaintBackdrop();
+  _mmSizeLogo();
+  _mmDraw(0);
+}
+
+function _mmLoop(ts) {
+  if (!MM.open) return;
+  MM.raf = requestAnimationFrame(_mmLoop);
+  const dt = Math.min((ts - (MM.last || ts)) / 1000, 0.1);
+  // The scene is slow and chunky, 30 frames a second is plenty.
+  if (MM.last && dt < 1 / 31) return;
+  MM.last = ts;
+  MM.t += dt;
+  _mmDraw(dt);
+}
+
+// ─── Wooden signs ────────────────────────────────────────────────────────────
+// Each button gets its own plank texture: uneven edges, grain, two nails and an
+// optional pointed end, so no two signs look stamped from the same mould.
+function _mmPlankTexture(seed, point) {
+  const w = 96, h = 22, tip = 9;
+  const c = document.createElement('canvas');
+  c.width = w; c.height = h;
+  const g = c.getContext('2d');
+  const rnd = _mmRand(seed);
+  const base = ['#b9814b', '#c28c52', '#ad7743'][seed % 3];
+
+  const top = [], bottom = [];
+  for (let x = 0; x < w; x++) {
+    top[x] = 1 + (rnd() > 0.88 ? 1 : 0);
+    bottom[x] = h - 2 - (rnd() > 0.88 ? 1 : 0);
+  }
+  const span = (y) => {
+    const slant = Math.round(Math.abs(y - h / 2) * tip / (h / 2));
+    const left = point === 'left' ? slant : Math.floor(rnd() * 3);
+    const right = point === 'right' ? w - slant : w - Math.floor(rnd() * 3);
+    return [left, right];
+  };
+  const rows = [];
+  for (let y = 0; y < h; y++) rows[y] = span(y);
+
+  const inside = (x, y) => y >= top[x] && y <= bottom[x] && x >= rows[y][0] && x < rows[y][1];
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      if (!inside(x, y)) continue;
+      const edge = !inside(x - 1 < 0 ? 0 : x - 1, y) || !inside(Math.min(w - 1, x + 1), y)
+        || y === 0 || y === h - 1 || !inside(x, y - 1) || !inside(x, y + 1)
+        || x === 0 || x === w - 1;
+      let color = base;
+      if (edge) color = '#4a2c17';
+      else if (y <= top[x] + 2) color = '#d9a76a';
+      else if (y >= bottom[x] - 2) color = '#8d5a31';
+      _mmRect(g, color, x, y, 1, 1);
+    }
+  }
+  for (let i = 0; i < 16; i++) {
+    const x = 8 + Math.floor(rnd() * (w - 30)), y = 5 + Math.floor(rnd() * (h - 10));
+    _mmRect(g, rnd() > 0.35 ? 'rgba(100,60,30,0.45)' : 'rgba(235,190,130,0.5)', x, y, 4 + rnd() * 14, 1);
+  }
+  const knotX = rnd() > 0.5 ? 16 + rnd() * 6 : w - 26 + rnd() * 6;
+  _mmRect(g, '#7a4a28', knotX, h - 8, 5, 3);
+  _mmRect(g, '#5a331a', knotX + 1, h - 7, 3, 1);
+  for (const x of [8, w - 12]) {
+    _mmRect(g, '#3b3b42', x, h / 2 - 1, 3, 3);
+    _mmRect(g, '#c9ccd4', x, h / 2 - 1, 1, 1);
+    _mmRect(g, 'rgba(60,35,15,0.5)', x + 1, h / 2 + 2, 3, 1);
+  }
+  return c.toDataURL();
+}
+
+// ─── Opening and closing ─────────────────────────────────────────────────────
+const MM_PANELS = ['leaderboardPanel', 'howToPanel', 'mmControlsPanel', 'soundPanel'];
+// In-game panels that Esc should shut before it brings the menu back
+const MM_GAME_PANELS = ['soundPanel', 'gameMenuPanel', 'machinesPanel', 'leaderboardPanel', 'howToPanel'];
+
+function openMenuInGame() {
+  MM_GAME_PANELS.forEach(id => document.getElementById(id)?.classList.add('hidden'));
+  for (const k in KEYS) KEYS[k] = false;   // don't keep walking behind the menu
+  if (typeof resetJoystick === 'function') resetJoystick();
+  document.activeElement?.blur();
+  showMainMenu(closeMainMenu, true);
+}
+
+// Phones have no Esc key, so they get a button (shown by CSS on touch screens)
+document.getElementById('menuOpenBtn').addEventListener('click', e => {
+  e.stopPropagation();
+  if (!MM.open && firstFrameDrawn) openMenuInGame();
+});
+
+// A wooden knock for anything pressed while the menu is up
+document.addEventListener('click', e => {
+  if (MM.open && e.target.closest('.mm-plank, .menu-close, .start-screen-btn, .start-screen-btn-ghost, .start-screen-back, .sound-row input')) {
+    sfxMenuClick();
+  }
+}, true);
+
+// Esc during play brings the beach menu back, but only once there is nothing
+// else for Esc to close. Capture phase, so this sees the game as it was before
+// the other Escape handlers run. The factory keeps working behind the menu.
+window.addEventListener('keydown', e => {
+  // firstFrameDrawn (main.js) is false until the game itself is running
+  if (e.key !== 'Escape' || e.repeat || MM.open || !firstFrameDrawn) return;
+
+  // These have their own Esc handling: leave the key to them
+  if (buildMode.active || petPlaceMode.active || frogPlaceMode.active || blockPopup.open
+    || _frogPopupUid !== null || bulkSelect.active
+    || document.getElementById('bsPanel').classList.contains('bs-open')) return;
+
+  const panels = MM_GAME_PANELS.map(id => document.getElementById(id))
+    .filter(p => p && !p.classList.contains('hidden'));
+  if (panels.length) { panels.forEach(p => p.classList.add('hidden')); return; }
+  if (blueprint.selecting || blueprint.pasting) {
+    blueprint.selecting = blueprint.pasting = false;
+    return;
+  }
+
+  // Immediate: the open menu has its own Esc listener on this same target,
+  // which would otherwise close the menu again on the very same key press.
+  e.stopImmediatePropagation();
+  audioUnlock();
+  openMenuInGame();
+}, true);
+
+function _mmClosePanels(except) {
+  for (const id of MM_PANELS) {
+    if (id !== except) document.getElementById(id)?.classList.add('hidden');
+  }
+}
+
+function _mmTogglePanel(id, onOpen) {
+  const panel = document.getElementById(id);
+  if (!panel) return;
+  _mmClosePanels(id);
+  panel.classList.toggle('hidden');
+  if (!panel.classList.contains('hidden') && onOpen) onOpen();
+}
+
+function _mmRenderControls() {
+  const box = document.getElementById('mmControlsContent');
+  box.innerHTML = '';
+  appendControlGroups(box);
+}
+
+function _mmWire(root) {
+  root.querySelectorAll('.mm-plank').forEach((el, i) => {
+    el.style.backgroundImage = `url(${_mmPlankTexture(11 + i * 5, el.dataset.point)})`;
+    el.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') sfxMenuHover(); });
+  });
+  const on = (id, fn) => document.getElementById(id).addEventListener('click', e => {
+    // The panels close themselves on outside clicks - don't let the click that
+    // opened one reach those listeners.
+    e.stopPropagation();
+    fn();
+  });
+  on('mmPlayBtn', () => {
+    _mmClosePanels();
+    // From the title the account cards come next, so the signs get out of the
+    // way. Mid-game they fade out together with the beach.
+    if (!MM.midGame) root.classList.add('playing');
+    document.activeElement?.blur();
+    MM.onPlay?.();
+  });
+  on('mmHowToBtn', () => _mmTogglePanel('howToPanel', renderHowTo));
+  on('mmLeaderboardBtn', () => _mmTogglePanel('leaderboardPanel', renderLeaderboardPanel));
+  on('mmSoundBtn', () => _mmTogglePanel('soundPanel'));
+  on('mmControlsBtn', () => _mmTogglePanel('mmControlsPanel', _mmRenderControls));
+  on('mmControlsCloseBtn', () => _mmClosePanels());
+
+  // Keep game shortcuts (B, Tab, ...) from acting on the world behind the menu.
+  window.addEventListener('keydown', e => {
+    if (!MM.open || root.classList.contains('playing')) return;
+    if (e.key === 'Escape') {
+      const panelOpen = MM_PANELS.some(id => !document.getElementById(id).classList.contains('hidden'));
+      if (panelOpen) _mmClosePanels();
+      else if (MM.midGame && !e.repeat) closeMainMenu();
+    }
+    audioUnlock();
+    e.stopPropagation();
+  }, true);
+
+  window.addEventListener('resize', () => { if (MM.open) _mmResize(); });
+}
+
+// midGame: opened with Esc while playing, so Esc also closes it again
+function showMainMenu(onPlay, midGame = false) {
+  const root = document.getElementById('mainMenu');
+  MM.canvas = document.getElementById('beachCanvas');
+  MM.ctx = MM.canvas.getContext('2d');
+  MM.onPlay = onPlay;
+  MM.midGame = midGame;
+  MM.open = true;
+  MM.last = 0;
+  clearTimeout(MM.hideTimer);              // reopened while still fading out
+
+  const returning = game.fishSold > 0 || game.lifetimeEarned > 0;
+  document.getElementById('mmPlayBtn').textContent =
+    midGame ? 'Back to Fishing' : returning ? 'Keep Fishing' : 'Start Fishing';
+  document.getElementById('mmVersion').textContent = `v${GAME_VERSION}`;
+  // Without a name the leaderboard panel offers to make one, which would skip
+  // the account screen that comes after Play. Only show it to named players.
+  const named = !!getLeaderboardName();
+  document.getElementById('mmLeaderboardBtn').hidden = !named;
+  root.classList.toggle('no-board', !named);
+
+  root.classList.remove('hidden', 'leaving', 'playing');
+  document.body.classList.add('menu-open');
+  if (!MM.wired) { MM.wired = true; _mmWire(root); }
+  _mmResize();
+
+  if (midGame) sfxMenuOpen();            // no sound is possible before a first click
+
+  const still = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  if (!still) MM.raf = requestAnimationFrame(_mmLoop);
+}
+
+// Safe to call when the menu was never shown.
+function closeMainMenu() {
+  if (!MM.open) return;
+  MM.open = false;
+  sfxMenuClose();
+  cancelAnimationFrame(MM.raf);
+  _mmClosePanels();
+  document.body.classList.remove('menu-open');
+  const root = document.getElementById('mainMenu');
+  root.classList.add('leaving');
+  MM.hideTimer = setTimeout(() => root.classList.add('hidden'), 500);
+}

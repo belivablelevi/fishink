@@ -49,6 +49,10 @@ html, body {
   flex-direction: column;
 }
 .build-menu.hidden { display: none; }
+/* Start below the top-left icons (phones held sideways keep the full height) */
+@media (min-height: 521px) {
+  .build-menu { top: max(5vh, 60px); height: calc(95vh - max(5vh, 60px)); }
+}
 .build-menu { font-family: var(--font-ui); }
 
 .menu-header {
@@ -2103,3 +2107,209 @@ body.touch-active .bottom-right-group { right: 90px; bottom: 20px; }
 .item-tip .it-cost.locked { color: #e8a030; }
 .item-tip .it-desc { font-size: 13px; line-height: 1.5; color: #e6efe9; margin-top: 8px; }
 .item-tip .it-stat { font-size: 12px; font-weight: 700; color: #9fdcc0; margin-top: 8px; padding-top: 8px; border-top: 1px solid rgba(255,255,255,0.1); }
+
+/* ─── Tutorial card: painted wooden sign ─────────────────────────────────── */
+.tutorial-overlay {
+  --c-text: #fff3d6;
+  --c-muted: #dcc096;
+  --c-border: rgba(255,226,168,0.2);
+  --c-accent: #ffc75a;
+  --c-mint: #a6e58f;
+  font-family: var(--font-ui);
+  color: var(--c-text);
+  background: repeating-linear-gradient(180deg, #5b3a22 0 30px, #4e311c 30px 33px);
+  border: 4px solid #2f1c0e;
+  border-radius: 10px 14px 9px 16px;
+  box-shadow: inset 0 0 0 2px #a9774a, 0 8px 0 rgba(40,24,10,0.35), 0 16px 30px rgba(0,0,0,0.35);
+}
+.tutorial-next-btn {
+  background: #e0ab66;
+  color: #331c0b;
+  border: 3px solid #2f1c0e;
+  border-radius: 6px 9px 6px 10px;
+  box-shadow: inset 0 2px 0 #f6d09a, inset 0 -3px 0 #a96f3d;
+}
+.tutorial-skip-btn, .tutorial-nav {
+  background: #7c4c28;
+  color: #fff3d6;
+  border: 3px solid #2f1c0e;
+  border-radius: 6px 9px 6px 10px;
+  box-shadow: inset 0 2px 0 #a9774a;
+}
+.tutorial-skip-btn:hover, .tutorial-nav:hover { background: #96603a; }
+.tutorial-next-btn, .tutorial-skip-btn {
+  font-family: 'Pixelify Sans', 'Chakra Petch', sans-serif;
+  font-variant-ligatures: none;      /* its joined "fi" reads as an A */
+}
+.tutorial-step-text { color: #fff3d6; }
+.tutorial-step-why { color: #f0d9ae; }
+.tutorial-step-why strong { color: #fff; }
+.tutorial-badge { background: #f2764f; color: #fff3d6; }
+
+/* ─── Title screen - painted beach with a wooden signpost ──────────────────── */
+.main-menu {
+  position: fixed;
+  inset: 0;
+  z-index: 99; /* under the account screens (100), over the whole game */
+  overflow: hidden;
+  background: #63a9d1;
+  font-family: 'Pixelify Sans', 'Press Start 2P', monospace;
+  transition: opacity 0.45s ease;
+  user-select: none;
+}
+.main-menu.hidden { display: none; }
+.main-menu.leaving { opacity: 0; pointer-events: none; }
+.mm-beach {
+  position: absolute;
+  top: 0; left: 0;
+  image-rendering: pixelated;
+}
+.mm-content {
+  position: relative;
+  height: 100%;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: safe center;
+  gap: clamp(14px, 3.5vh, 36px);
+  padding: 16px;
+  box-sizing: border-box;
+}
+.main-menu.playing .mm-content { display: none; }
+
+.mm-header { text-align: center; }
+.mm-logo { margin: 0; line-height: 0; }
+.mm-logo canvas { image-rendering: pixelated; }
+.mm-signpost {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: clamp(3px, 0.8vh, 9px);
+}
+/* The post the signs are nailed to */
+.mm-signpost::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: -10px;
+  bottom: -26px;
+  width: 18px;
+  margin-left: -9px;
+  background: linear-gradient(90deg, #a9774a 0 4px, #7d5533 4px 14px, #5c3b22 14px);
+  border: 3px solid #4a2c17;
+}
+.mm-plank {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: clamp(200px, 36vh, 270px);
+  height: clamp(40px, 7.4vh, 58px);
+  padding: 0;
+  appearance: none;
+  border: 0;
+  background-color: transparent;
+  background-size: 100% 100%;
+  background-repeat: no-repeat;
+  image-rendering: pixelated;
+  font-family: inherit;
+  font-size: clamp(20px, 3.6vh, 28px);
+  font-weight: 700;
+  color: #331c0b;
+  text-shadow: 0 1px 0 rgba(255, 226, 170, 0.6);
+  text-decoration: none;
+  cursor: pointer;
+  filter: drop-shadow(0 4px 0 rgba(40, 24, 10, 0.3));
+  transform: rotate(var(--tilt, 0deg));
+  transition: transform 0.12s, filter 0.12s;
+}
+.mm-plank:nth-child(1) { --tilt: -1.5deg; }
+.mm-plank:nth-child(2) { --tilt: 2deg; }
+.mm-plank:nth-child(3) { --tilt: -1deg; }
+.mm-plank:nth-child(4) { --tilt: 1.5deg; }
+.mm-plank:nth-child(5) { --tilt: -2.2deg; }
+.mm-plank:nth-child(6) { --tilt: 1.2deg; }
+.mm-plank[hidden] { display: none; }
+.mm-plank-big {
+  width: clamp(250px, 47vh, 344px);
+  height: clamp(52px, 10vh, 76px);
+  font-size: clamp(22px, 3.9vh, 31px);
+}
+.mm-plank:hover, .mm-plank:focus-visible {
+  outline: none;
+  transform: rotate(0deg) scale(1.07);
+  filter: brightness(1.12) drop-shadow(0 6px 0 rgba(40, 24, 10, 0.3));
+}
+.mm-plank:active { transform: rotate(0deg) scale(0.98); }
+
+.mm-version {
+  position: absolute;
+  right: 10px;
+  bottom: 6px;
+  font-size: 16px;
+  color: #6d4c24;
+}
+
+/* Short screens (phones held sideways): signs go two by two */
+@media (max-height: 520px) {
+  .mm-content { gap: 14px; padding: 8px; }
+  .mm-signpost {
+    display: grid;
+    grid-template-columns: auto auto;
+    justify-items: center;
+    column-gap: 16px;
+  }
+  .mm-signpost::before { display: none; }
+  .mm-plank { width: 200px; height: 44px; font-size: 21px; }
+  .mm-plank-big { grid-column: 1 / -1; width: 270px; height: 52px; font-size: 24px; }
+  .main-menu:not(.no-board) .mm-plank:last-child { grid-column: 1 / -1; }
+}
+
+/* Menus opened from the title screen sit on top of it */
+body.menu-open .leaderboard-panel,
+body.menu-open .howto-panel { z-index: 110; }
+body.menu-open .sound-panel {
+  z-index: 110;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  min-width: 220px;
+  padding: 18px 24px;
+}
+body.menu-open .sound-panel .sound-row { color: #fff3d6; font-size: 22px; }
+body.menu-open .howto-replay-row { display: none; }
+/* Account cards keep the beach in view behind them */
+body.menu-open .start-screen-overlay { background: rgba(7, 8, 15, 0.3); }
+
+/* ─── Fades ──────────────────────────────────────────────────────────────── */
+.main-menu { animation: mmFadeIn 0.4s ease; }
+#mmControlsPanel { animation: mmFadeIn 0.2s ease; }
+@keyframes mmFadeIn { from { opacity: 0; } }
+
+/* ─── Menu button for touch screens ──────────────────────────────────────── */
+/* Sits under the stats box, clear of the thumb controls and tutorial card */
+.mm-open-btn {
+  display: none;
+  position: fixed;
+  top: 72px;
+  right: 12px;
+  z-index: 25;
+  height: 40px;
+  padding: 0 14px;
+  font-family: 'Pixelify Sans', 'Chakra Petch', sans-serif;
+  font-size: 16px;
+  font-weight: 700;
+  color: #331c0b;
+  background: #c28c52;
+  border: 3px solid #2f1c0e;
+  border-radius: 6px 9px 6px 10px;
+  box-shadow: inset 0 2px 0 #e8bd85, inset 0 -3px 0 #8d5a31, 0 4px 0 rgba(40,24,10,0.35);
+  cursor: pointer;
+}
+body.touch-active .mm-open-btn { display: block; }
+.main-menu, .mm-open-btn { font-variant-ligatures: none; }   /* Pixelify's "fi" reads as an A */
+@media (prefers-reduced-motion: reduce) {
+  .main-menu, #mmControlsPanel { animation: none; }
+}

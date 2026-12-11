@@ -368,3 +368,53 @@ function sfxUpgrade() {
   playTone({ freq: 784.00, dur: 0.14, type: 'square', vol: 0.22, delay: 0.14 });
 }
 
+// ─── Beach menu ─────────────────────────────────────────────────────────────
+// Synthesized, so there are no new files: filtered noise reads as water and a
+// short falling thump as a knock on wood.
+let _noiseBuffer = null;
+function playNoise({ dur, vol, from, to }) {
+  if (!AUDIO.ctx || AUDIO.sfxMuted) return;
+  const ctx = AUDIO.ctx;
+  if (!_noiseBuffer) {
+    _noiseBuffer = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
+    const data = _noiseBuffer.getChannelData(0);
+    for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+  }
+  const t0 = ctx.currentTime;
+  const src = ctx.createBufferSource();
+  src.buffer = _noiseBuffer;
+  const filter = ctx.createBiquadFilter();
+  filter.type = 'lowpass';
+  filter.frequency.setValueAtTime(from, t0);
+  filter.frequency.exponentialRampToValueAtTime(to, t0 + dur);
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(0.001, t0);
+  g.gain.linearRampToValueAtTime(vol, t0 + dur * 0.2);
+  g.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
+  src.connect(filter);
+  filter.connect(g);
+  g.connect(AUDIO.master);
+  src.start(t0);
+  src.stop(t0 + dur + 0.02);
+}
+
+function sfxMenuOpen() {
+  playNoise({ dur: 0.5, vol: 0.35, from: 500, to: 2600 });   // wave rolling in
+  playTone({ freq: 392, slideTo: 587, dur: 0.18, type: 'triangle', vol: 0.14, delay: 0.08 });
+}
+
+function sfxMenuClose() {
+  playNoise({ dur: 0.35, vol: 0.3, from: 2200, to: 350 });   // and back out
+  playTone({ freq: 494, slideTo: 330, dur: 0.16, type: 'triangle', vol: 0.12 });
+}
+
+function sfxMenuClick() {
+  if (!_sfxGate('menuClick')) return;
+  playTone({ freq: 190, slideTo: 90, dur: 0.09, type: 'triangle', vol: 0.4 });
+  playNoise({ dur: 0.05, vol: 0.2, from: 3000, to: 900 });
+}
+
+function sfxMenuHover() {
+  if (!_sfxGate('menuHover')) return;
+  playTone({ freq: 520, slideTo: 390, dur: 0.045, type: 'triangle', vol: 0.08 });
+}

@@ -34,7 +34,7 @@
   <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>%F0%9F%90%9F</text></svg>">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Pixelify+Sans:wght@700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -45,6 +45,34 @@
     <div class="loading-bar-track">
       <div class="loading-bar-fill" id="loadingBarFill"></div>
     </div>
+  </div>
+
+  <div id="mainMenu" class="main-menu hidden">
+    <canvas id="beachCanvas" class="mm-beach"></canvas>
+    <div class="mm-content">
+      <header class="mm-header">
+        <h1 class="mm-logo"><canvas id="mmLogo" width="150" height="50" role="img" aria-label="Fish INK"></canvas></h1>
+      </header>
+      <nav class="mm-signpost">
+        <button class="mm-plank mm-plank-big" id="mmPlayBtn" data-point="right">Start Fishing</button>
+        <button class="mm-plank" id="mmHowToBtn" data-point="left">How to Play</button>
+        <button class="mm-plank" id="mmControlsBtn" data-point="right">Controls</button>
+        <button class="mm-plank" id="mmLeaderboardBtn" data-point="right">Leaderboard</button>
+        <button class="mm-plank" id="mmSoundBtn" data-point="left">Sound</button>
+        <a class="mm-plank" href="https://discord.gg/XTun36fUcb" target="_blank" rel="noopener" data-point="right">Discord</a>
+      </nav>
+    </div>
+    <div class="mm-version" id="mmVersion"></div>
+  </div>
+
+  <button id="menuOpenBtn" class="mm-open-btn" title="Open the menu">&#9776; Menu</button>
+
+  <div id="mmControlsPanel" class="howto-panel hidden">
+    <div class="menu-header">
+      <div class="menu-title">FISH INK <span>CONTROLS</span></div>
+      <button class="menu-close" id="mmControlsCloseBtn" title="Close">&times;</button>
+    </div>
+    <div class="howto-content" id="mmControlsContent"></div>
   </div>
 
   <div id="startScreenOverlay" class="start-screen-overlay hidden">
@@ -148,7 +176,6 @@
       <button class="tab" data-tab="upgrades">Upgrades</button>
       <button class="tab" data-tab="fishIndex">Fish Index</button>
       <button class="tab" data-tab="stats">Stats</button>
-      <button class="tab" data-tab="controls">Controls</button>
       <button class="tab" data-tab="research">Research</button>
       <button class="tab" data-tab="prestige">Prestige</button>
       <button class="tab" data-tab="pets">🦎 Pets</button>
@@ -161,7 +188,6 @@
       <div class="tab-panel hidden" data-panel="upgrades" id="upgradesPanel"></div>
       <div class="tab-panel hidden" data-panel="fishIndex" id="fishIndexPanel"></div>
       <div class="tab-panel hidden" data-panel="stats" id="statsPanel"></div>
-      <div class="tab-panel hidden" data-panel="controls" id="controlsPanel"></div>
       <div class="tab-panel hidden" data-panel="research" id="researchPanel"></div>
       <div class="tab-panel hidden" data-panel="prestige" id="prestigePanel"></div>
       <div class="tab-panel hidden" data-panel="pets" id="petsPanel"></div>
@@ -222,6 +248,7 @@
   <script src="js/startscreen.js"></script>
   <script src="js/tutorial.js"></script>
   <script src="js/bulkselect.js"></script>
+  <script src="js/mainmenu.js"></script>
   <script src="js/main.js"></script>
 </body>
 </html>

@@ -308,7 +308,8 @@ function draw(ctx, canvas, dt) {
 
   // HUD (unscaled)
   drawHUD(ctx, canvas, dt);
-  if (!TUT.active) drawHeldFish(ctx, canvas);
+  // The build menu covers the bottom of the screen, so the held fish bar would peek out under it
+  if (!TUT.active && !document.body.classList.contains('build-menu-open')) drawHeldFish(ctx, canvas);
   drawRareFlash(ctx, canvas, dt);
   drawToasts(ctx, canvas, dt);
   drawHoverTooltip(ctx, canvas);

@@ -1,6 +1,6 @@
 // Fish INK Factory - game loop
 
-const GAME_VERSION = '1.12.5';
+const GAME_VERSION = '1.13.0';
 
 let canvas, ctx;
 let lastTime = 0;
@@ -220,7 +220,8 @@ function init() {
 
     setTimeout(() => {
       loadingAnim.stop();
-      runStartScreens(() => {
+      const startGame = () => runStartScreens(() => {
+        closeMainMenu();
         document.getElementById('loadingScreen')?.classList.add('hidden');
         cashGuard.init(game.cash);
         if (!game.tutorialDone) startTutorial();
@@ -229,6 +230,15 @@ function init() {
         // Keep leaderboard in sync while a tab stays open.
         setInterval(submitLeaderboardScore, 2 * 60 * 1000);
       });
+
+      // Go straight back in after a restart or prestige reload, and after a
+      // Google redirect: the player already pressed play to get there.
+      if (skipCloud || linkPending || resolvedViaGoogle || _pendingGoogleSession) {
+        startGame();
+        return;
+      }
+      document.getElementById('loadingScreen')?.classList.add('hidden');
+      showMainMenu(startGame);
     }, 200);
   };
 

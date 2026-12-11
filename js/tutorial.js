@@ -186,7 +186,7 @@ const TUTORIAL_PHASE2_STEPS = [
 ];
 
 // Phase 3: an optional island tour, offered once when the automation tutorial
-// ends (and any time from the Controls tab). Everything it points at already
+// ends (and any time from How to Play). Everything it points at already
 // exists in the game; it just was never explained: the boat (F at a beach),
 // other islands with regional fish and treasure chests, and Ocean Expansion.
 const _CHEST_GATES = [5000, 25000, 100000];
@@ -763,7 +763,7 @@ function finishPhase2Tutorial() {
 }
 
 // Starts the island tour. `skipOffer` jumps past the "want a tour?" card (used
-// when the player asked for it from the Controls tab).
+// when the player asked for it from How to Play).
 function startExploreTour(skipOffer) {
   if (!offshoreIslands || offshoreIslands.length === 0) { queueToast('There are no islands to explore yet.', '#9aa0a8'); return; }
   if (onTouch()) { queueToast('The boat needs a keyboard (F to sail).', '#9aa0a8'); return; }
