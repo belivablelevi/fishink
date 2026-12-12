@@ -81,7 +81,7 @@ const BLOCK_DESCS = [
   "Instantly sells any fish that arrives for a small flat fee, regardless of rarity. Never jams. Use it to handle overflow or discard fish that would clog your line. Press E to pick which rarities it accepts.",
   "Collects individual fish and bundles them into a single high-value crate worth more than selling them separately. Press E to set how many fish per box. Place before a Seller at the end of a line.",
   "Reads how backed-up each connected belt is and automatically sends fish toward the least-jammed exit. Prevents one line from starving while another overflows. The blue circle marks the input side.",
-  "Instantly moves fish to a linked Teleporter anywhere on the map. Press E near one to link it to another. Fish enter the first and exit the second in its facing direction. Bypasses long belt runs entirely. Unlocks once 25 fish are in your Fish Index.",
+  "Instantly moves fish to a linked Teleporter anywhere on the map. Press E near one to link it to another. Fish enter the first and exit the second in its facing direction. Bypasses long belt runs entirely. Unlocks once you have found 50 different fish.",
   "A home for your Axolotl pets. Place it anywhere and assign up to 3 axolotls from your Pets collection. They swim around inside. Press E to manage which pets live here.",
 ];
 BLOCK_DESCS[19] = '';
@@ -105,7 +105,7 @@ const BLOCK_UNLOCK_REQ = [];
 BLOCK_UNLOCK_REQ[B_STAMPER]        = { type: 'lifetimeEarned', amount: 5000,  label: '$5,000 lifetime earnings' };
 BLOCK_UNLOCK_REQ[B_DRONE_DELIVERY] = { type: 'fishSold',       amount: 300,   label: '300 fish sold' };
 BLOCK_UNLOCK_REQ[B_BELT2]          = { type: 'prestige',       amount: 1,     label: 'Prestige shop: Express Belts' };
-BLOCK_UNLOCK_REQ[B_TELEPORTER]     = { type: 'fishIndexed',    amount: 25,    label: '25 fish in the Fish Index' };
+BLOCK_UNLOCK_REQ[B_TELEPORTER]     = { type: 'fishIndexed',    amount: 50,    label: '50 fish found' };
 
 function isBlockUnlocked(id) {
   const req = BLOCK_UNLOCK_REQ[id];
@@ -115,6 +115,12 @@ function isBlockUnlocked(id) {
   if (req.type === 'fishIndexed')    return game.fishIndex.size >= req.amount;
   if (req.type === 'prestige')       return prestigeLevels.expressBelts >= req.amount;
   return true;
+}
+
+// Express Belts stay out of the build menu (and Q/E cycling) until the
+// prestige upgrade is bought, rather than showing as a locked card.
+function isBuildItemHidden(id) {
+  return id === B_BELT2 && !isBlockUnlocked(id);
 }
 
 // ── Active-block registry ─────────────────────────────────────────────────────

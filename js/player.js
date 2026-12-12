@@ -114,6 +114,17 @@ window.addEventListener('keydown', e => {
 window.addEventListener('keyup',  e => { KEYS[e.key] = false; });
 window.addEventListener('blur',   () => { for (const k in KEYS) KEYS[k] = false; });
 
+// Step through the placeable list, skipping items not shown in the menu yet.
+function cycleBuildItem(step) {
+  const n = PLACEABLE_IDS.length;
+  let idx = PLACEABLE_IDS.indexOf(buildMode.selectedId);
+  for (let i = 0; i < n; i++) {
+    idx = (idx + step + n) % n;
+    if (!isBuildItemHidden(PLACEABLE_IDS[idx])) break;
+  }
+  buildMode.selectedId = PLACEABLE_IDS[idx];
+}
+
 const PLACEABLE_IDS = [B_CONCRETE, B_FISHER, B_BELT, B_SPLITTER, B_SORTER, B_CRATE,
                        B_WASHER, B_SMOKER, B_ICER, B_STAMPER,
                        B_SELLER, B_RECYCLER, B_PACKER, B_SMART_ROUTER, B_TELEPORTER,
@@ -236,14 +247,8 @@ function handleBuildKey(e) {
   if (e.key === 'x' || e.key === 'X') {
     toggleBoxMode();
   }
-  if (e.key === 'q' || e.key === 'Q') {
-    const idx = PLACEABLE_IDS.indexOf(buildMode.selectedId);
-    buildMode.selectedId = PLACEABLE_IDS[(idx - 1 + PLACEABLE_IDS.length) % PLACEABLE_IDS.length];
-  }
-  if (e.key === 'e' || e.key === 'E') {
-    const idx = PLACEABLE_IDS.indexOf(buildMode.selectedId);
-    buildMode.selectedId = PLACEABLE_IDS[(idx + 1) % PLACEABLE_IDS.length];
-  }
+  if (e.key === 'q' || e.key === 'Q') cycleBuildItem(-1);
+  if (e.key === 'e' || e.key === 'E') cycleBuildItem(1);
   // Number shortcuts
   const num = parseInt(e.key);
   if (num >= 1 && num <= PLACEABLE_IDS.length) {

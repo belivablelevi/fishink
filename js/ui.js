@@ -49,11 +49,11 @@ function updateCloudStatusUI() {
 // Category metadata for the Build tab's grouped item grid. Order here is the
 // display order; BLOCK_CATS (grid.js) assigns each block id to one of these.
 const BUILD_CATS = [
-  { id: 'floor',      label: 'Floor & Belts', color: '#6a7a8a' },
-  { id: 'fishing',    label: 'Fishing',       color: '#7ec8e3' },
-  { id: 'processing', label: 'Processing',    color: '#e8a030' },
-  { id: 'sales',      label: 'Sales',         color: '#a78bfa' },
-  { id: 'pets',       label: 'Pets',          color: '#f472b6' },
+  { id: 'floor',      label: 'Floor & Belts', color: '#8aa4bf' },
+  { id: 'fishing',    label: 'Fishing',       color: '#5fd0f5' },
+  { id: 'processing', label: 'Processing',    color: '#ffa82e' },
+  { id: 'sales',      label: 'Sales',         color: '#b18cff' },
+  { id: 'pets',       label: 'Pets',          color: '#ff6eb8' },
 ];
 
 // Per-block one-line quick stat shown on the Build tab's item cards, using
@@ -516,18 +516,37 @@ function showItemTip(card, id) {
 }
 function hideItemTip() { if (_itemTipEl) _itemTipEl.classList.remove('show'); }
 
+// Placeable items of one category that the menu shows right now.
+function buildCatItems(catId) {
+  return PLACEABLE_IDS.filter(id => BLOCK_CATS[id] === catId && !isBuildItemHidden(id));
+}
+
+// Progress shown beside the padlock of a locked card, '' for none.
+function lockProgressText(id) {
+  const req = BLOCK_UNLOCK_REQ[id];
+  if (!req || req.type !== 'fishIndexed' || isBlockUnlocked(id)) return '';
+  return `${Math.min(game.fishIndex.size, req.amount)}/${req.amount}`;
+}
+
+// Which items were hidden when the panel was last built, so it rebuilds
+// itself the moment that changes (for example after a prestige purchase).
+let _buildHiddenKey = '';
+function _buildHiddenNow() { return PLACEABLE_IDS.filter(isBuildItemHidden).join(','); }
+
 function renderBuildPanel() {
   buildPanelEl.innerHTML = '';
   _buildCards = null; // node cache is stale the moment the DOM rebuilds
+  _buildHiddenKey = _buildHiddenNow();
 
-  const toolbar = document.createElement('div');
-  toolbar.className = 'build-toolbar';
-  buildPanelEl.appendChild(toolbar);
+  const hint = document.createElement('div');
+  hint.className = 'panel-hint';
+  hint.textContent = 'Q/E to cycle  |  R to rotate belts  |  Left-click place  |  Right-click remove  |  X for multi mode';
+  buildPanelEl.appendChild(hint);
 
   const nav = document.createElement('div');
   nav.className = 'cat-nav';
   for (const cat of BUILD_CATS) {
-    if (!PLACEABLE_IDS.some(id => BLOCK_CATS[id] === cat.id)) continue;
+    if (buildCatItems(cat.id).length === 0) continue;
     const navBtn = document.createElement('button');
     navBtn.className = 'cat-nav-btn';
     navBtn.style.setProperty('--cat-color', cat.color);
@@ -538,25 +557,20 @@ function renderBuildPanel() {
     });
     nav.appendChild(navBtn);
   }
-  toolbar.appendChild(nav);
-
-  const hint = document.createElement('div');
-  hint.className = 'panel-hint';
-  hint.textContent = 'Q/E cycle  ·  R rotate  ·  Left-click place  ·  Right-click remove  ·  X multi mode';
-  toolbar.appendChild(hint);
+  buildPanelEl.appendChild(nav);
 
   const grid = document.createElement('div');
   grid.className = 'item-grid';
 
   for (const cat of BUILD_CATS) {
-    const ids = PLACEABLE_IDS.filter(id => BLOCK_CATS[id] === cat.id);
+    const ids = buildCatItems(cat.id);
     if (ids.length === 0) continue;
 
     const divider = document.createElement('div');
     divider.className = 'cat-divider';
     divider.dataset.cat = cat.id;
     divider.style.setProperty('--cat-color', cat.color);
-    divider.innerHTML = `${cat.label} <span class="cat-count">${ids.length}</span>`;
+    divider.textContent = cat.label;
     grid.appendChild(divider);
 
     const row = document.createElement('div');
@@ -589,6 +603,9 @@ function renderBuildPanel() {
 
       const lock = document.createElement('div');
       lock.className = 'lock-badge';
+      const lockProg = document.createElement('div');
+      lockProg.className = 'lock-progress';
+      lockProg.textContent = lockProgressText(id);
 
       card.classList.toggle('locked', !isBlockUnlocked(id));
 
@@ -605,6 +622,7 @@ function renderBuildPanel() {
       card.appendChild(cost);
       card.appendChild(stat);
       card.appendChild(lock);
+      card.appendChild(lockProg);
       card.addEventListener('click', () => {
         hideItemTip();
         buildMode.selectedId = id;
@@ -643,13 +661,15 @@ let _buildCards = null;
 
 function refreshBuildPanel() {
   if (!buildPanelEl) return;
+  if (_buildHiddenNow() !== _buildHiddenKey) { renderBuildPanel(); return; }
   if (!_buildCards) {
     _buildCards = [];
     buildPanelEl.querySelectorAll('.item-card').forEach(card => {
-      _buildCards.push({ card, id: Number(card.dataset.id), costEl: card.querySelector('.cost') });
+      _buildCards.push({ card, id: Number(card.dataset.id), costEl: card.querySelector('.cost'),
+                         progEl: card.querySelector('.lock-progress') });
     });
   }
-  for (const { card, id, costEl } of _buildCards) {
+  for (const { card, id, costEl, progEl } of _buildCards) {
     const cost = BLOCK_COSTS[id];
     const unlocked = isBlockUnlocked(id);
     const afford = unlocked && game.cash >= cost;
@@ -659,6 +679,8 @@ function refreshBuildPanel() {
     const costTxt = unlocked ? `$${cost}` : BLOCK_UNLOCK_REQ[id].label;
     if (costEl.textContent !== costTxt) costEl.textContent = costTxt;
     costEl.classList.toggle('afford', afford);
+    const progTxt = lockProgressText(id);
+    if (progEl && progEl.textContent !== progTxt) progEl.textContent = progTxt;
   }
 
   const id = buildMode.selectedId;
