@@ -2087,9 +2087,8 @@ body.touch-active .bottom-right-group { right: 90px; bottom: 20px; }
 
 /* buttons, here and in the How to Play panel */
 .tutorial-next-btn, .tutorial-skip-btn {
-  font-family: 'Pixelify Sans', var(--font-ui);
-  font-variant-ligatures: none;      /* its joined "fi" reads as an A */
-  font-size: 15px; font-weight: 700;
+  font-family: var(--font-ui);
+  font-size: 14px; font-weight: 700;
 }
 .tutorial-next-btn {
   order: 2;
@@ -2112,7 +2111,7 @@ body.touch-active .bottom-right-group { right: 90px; bottom: 20px; }
 .tutorial-btn-row .tutorial-skip-btn { background: none; border: none; box-shadow: none; color: #c9ae82; padding: 4px 6px; text-decoration: underline; text-decoration-color: transparent; }
 .tutorial-btn-row .tutorial-skip-btn:hover { background: none; color: #fff3d6; text-decoration-color: currentColor; }
 .tutorial-skip-choice { justify-content: flex-end; }
-.tutorial-skip-q { font-family: 'Pixelify Sans', var(--font-ui); font-size: 15px; text-align: left; color: #fff3d6; }
+.tutorial-skip-q { font-family: var(--font-ui); font-size: 14px; font-weight: 700; text-align: left; color: #fff3d6; }
 
 /* hotkey callouts */
 .tutorial-key {
