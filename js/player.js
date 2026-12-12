@@ -234,8 +234,9 @@ function handleBuildKey(e) {
   if (buildMode.menuOpen && e.key === 'Tab') {
     e.preventDefault();
     const cur = buildMenuEl.querySelector('.tab.active').dataset.tab;
-    const idx = MENU_TAB_ORDER.indexOf(cur);
-    switchMenuTab(MENU_TAB_ORDER[(idx + 1) % MENU_TAB_ORDER.length]);
+    const order = MENU_TAB_ORDER.filter(t => !buildMenuEl.querySelector(`.tab[data-tab="${t}"]`)?.hidden);
+    const idx = order.indexOf(cur);
+    switchMenuTab(order[(idx + 1) % order.length]);
     return;
   }
   if (buildMode.active && e.key === 'Escape') {

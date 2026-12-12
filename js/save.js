@@ -35,6 +35,7 @@ function serializeGame() {
       unlockedAchievements: Array.from(game.unlockedAchievements),
       tutorialDone: game.tutorialDone,
       upgradeTipDone: game.upgradeTipDone,
+      researchTipDone: game.researchTipDone,
       automationTutorialDone: game.automationTutorialDone,
       rotatedOnce: game.rotatedOnce, boatUsed: game.boatUsed, exploreOffered: game.exploreOffered,
       oceanToastShown: game.oceanToastShown, chestToastShown: game.chestToastShown,
@@ -75,6 +76,7 @@ function deserializeGame(data) {
   game.unlockedAchievements = new Set(data.game.unlockedAchievements || []);
   game.tutorialDone           = data.game.tutorialDone || false;
   game.upgradeTipDone         = data.game.upgradeTipDone || false;
+  game.researchTipDone        = data.game.researchTipDone || false;
   game.automationTutorialDone = data.game.automationTutorialDone || false;
   game.rotatedOnce     = data.game.rotatedOnce     || false;
   game.boatUsed        = data.game.boatUsed        || false;

@@ -430,6 +430,21 @@ function initBuildMenu() {
   renderFishIndexPanel();
   renderResearchPanel();
   renderPrestigePanel();
+  syncResearchTab();
+}
+
+// The Research tab stays out of the tab row until it unlocks.
+let _researchTabShown = null;
+function syncResearchTab() {
+  if (!buildMenuEl) return;
+  const show = isResearchUnlocked();
+  if (show === _researchTabShown) return;
+  _researchTabShown = show;
+  const tab = buildMenuEl.querySelector('.tab[data-tab="research"]');
+  if (!tab) return;
+  tab.hidden = !show;
+  if (!show && tab.classList.contains('active')) switchMenuTab('build');
+  if (show) renderResearchPanel();
 }
 
 function switchMenuTab(name) {

@@ -625,6 +625,7 @@ function tutorialNotify(actionType) {
 
 // "Got it" button / Enter key for manual steps; also leaves review mode.
 function tutorialNext() {
+  if (RESEARCH_TIP.active && !TUT.active) { dismissResearchTip(); return; }
   if (!TUT.active) return;
   if (TUT.review !== null) { TUT.review = null; renderTutorialOverlay(); return; }
   const step = currentStep();
@@ -646,7 +647,12 @@ function tutorialForward() {
   renderTutorialOverlay();
 }
 window.addEventListener('keydown', e => {
-  if (e.key !== 'Enter' || !TUT.active || TUT.skipAsk) return;
+  if (e.key !== 'Enter') return;
+  if (RESEARCH_TIP.active && !TUT.active) {
+    if (RESEARCH_TIP.step === 1) dismissResearchTip();
+    return;
+  }
+  if (!TUT.active || TUT.skipAsk) return;
   if (document.activeElement && /INPUT|TEXTAREA/.test(document.activeElement.tagName)) return;
   tutorialNext();
 });
@@ -680,7 +686,7 @@ function fixWrongBelts() {
 let _lastHint = null;
 function tutorialTick() {
   checkExplorationHints();
-  if (!TUT.active) { _syncUiPointer(null); return; }
+  if (!TUT.active) { _syncUiPointer(RESEARCH_TIP.active ? researchTipPointer() : null); return; }
   if (onTouch() && TUT.phase === 2 && currentStep()?.id === 'place_belt') fixWrongBelts();
   for (let guard = 0; guard < 8; guard++) {
     const s = currentStep();
@@ -708,6 +714,7 @@ function tutorialTick() {
 
 function skipTutorial() {
   if (UPGRADE_TIP.active) { dismissUpgradeTip(); return; }
+  if (RESEARCH_TIP.active && !TUT.active) { dismissResearchTip(); return; }
   if (TUT.phase === 3) { finishExploreTour(); return; }
   // In phase 1, skipping used to silently skip the automation lessons too -
   // ask which one the player means.
@@ -828,6 +835,87 @@ function dismissUpgradeTip() {
   renderTutorialOverlay();
 }
 
+// ─── Research popup ──────────────────────────────────────────────────────────
+// Two short cards the first time Research unlocks: find the tab, then what
+// it is for. Skipped for players who already know it (bought research before,
+// or have prestiged, which wipes the run and hides the tab again).
+const RESEARCH_TIP = { active: false, step: 0, menuOpen: false };
+
+function _researchTabOpen() {
+  if (!buildMode.menuOpen || !buildMenuEl) return false;
+  const tab = buildMenuEl.querySelector('.tab.active');
+  return !!tab && tab.dataset.tab === 'research';
+}
+
+function maybeShowResearchTip() {
+  if (typeof syncResearchTab === 'function') syncResearchTab();
+  if (RESEARCH_TIP.active) {
+    if (RESEARCH_TIP.step === 0 && _researchTabOpen()) { RESEARCH_TIP.step = 1; renderTutorialOverlay(); }
+    else if (RESEARCH_TIP.step === 0 && RESEARCH_TIP.menuOpen !== buildMode.menuOpen) renderTutorialOverlay();
+    return;
+  }
+  if (game.researchTipDone || TUT.active || UPGRADE_TIP.active) return;
+  if (!isResearchUnlocked()) return;
+  const knowsIt = Object.values(researchLevels).some(v => v > 0)
+    || prestigeTokens.total > 0 || Object.values(prestigeLevels).some(v => v > 0);
+  if (knowsIt) { game.researchTipDone = true; return; }
+  RESEARCH_TIP.active = true;
+  RESEARCH_TIP.step = _researchTabOpen() ? 1 : 0;
+  sfxUpgrade();
+  renderTutorialOverlay();
+}
+
+function dismissResearchTip() {
+  RESEARCH_TIP.active = false;
+  game.researchTipDone = true;
+  saveGame();
+  renderTutorialOverlay();
+}
+
+// What the arrow points at: the Build button, then the Research tab.
+function researchTipPointer() {
+  if (RESEARCH_TIP.step !== 0) return null;
+  return buildMode.menuOpen ? '.build-menu .tab[data-tab="research"]' : '#buildHint';
+}
+
+function _renderResearchTip(el) {
+  el.classList.remove('hidden', 'reviewing');
+  const amount = '$' + researchUnlockLifetime().toLocaleString();
+  const badge = document.getElementById('tutorialBadge');
+  if (badge) { badge.classList.remove('done'); badge.textContent = String(RESEARCH_TIP.step + 1); }
+  const fill = document.getElementById('tutorialProgressFill');
+  if (fill) fill.style.width = (RESEARCH_TIP.step === 0 ? 50 : 100) + '%';
+  _updateNavButtons();
+  const skip = document.getElementById('tutorialSkipBtn');
+  if (RESEARCH_TIP.step === 0) {
+    _setOverlayParts('Research unlocked · 1 of 2',
+      `You've earned ${amount}, so <strong>Research</strong> is now open.`,
+      'Research is a set of one-time upgrades that raise your level caps and boost every sale.', false);
+    RESEARCH_TIP.menuOpen = buildMode.menuOpen;
+    const hint = document.getElementById('tutorialStepHint');
+    if (hint) hint.innerHTML = buildMode.menuOpen
+      ? (onTouch() ? 'Tap' : 'Click') + ' the <strong>Research</strong> tab at the top of the menu.'
+      : onTouch()
+        ? 'Tap <strong>Build</strong>, then the <strong>Research</strong> tab.'
+        : 'Press <span class="tutorial-key">B</span>, then click the <strong>Research</strong> tab.';
+    skip.textContent = 'Not now';
+  } else {
+    _setOverlayParts('Research · 2 of 2',
+      'Each research is bought once with cash and lasts until you prestige.',
+      'Start with <strong>Advanced Tooling</strong>: it raises every machine\'s upgrade cap from Lv 5 to Lv 8. '
+      + 'Some research needs another first, like Precision Engineering after Advanced Tooling.', true, 'Got it');
+    skip.classList.add('hidden');
+  }
+  const key = 'research:' + RESEARCH_TIP.step;
+  if (key !== _lastStepKey) {
+    _lastStepKey = key;
+    el.classList.remove('tut-enter');
+    void el.offsetWidth;
+    el.classList.add('tut-enter');
+  }
+  _syncUiPointer(researchTipPointer());
+}
+
 // ─── Overlay rendering ───────────────────────────────────────────────────────
 function _setOverlayParts(count, text, why, showNext, nextLabel) {
   document.getElementById('tutorialStepCount').textContent = count;
@@ -860,6 +948,7 @@ function renderTutorialOverlay() {
     return;
   }
 
+  if (!TUT.active && RESEARCH_TIP.active) { _renderResearchTip(el); return; }
   if (!TUT.active) { el.classList.add('hidden'); _syncUiPointer(null); return; }
   document.getElementById('tutorialSkipBtn').textContent = TUT.phase === 3 ? 'Not now' : 'Skip tutorial';
 

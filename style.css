@@ -126,6 +126,7 @@ html, body {
   transition: background 0.15s, color 0.15s, transform 0.15s;
 }
 .tab:hover { color: var(--c-text); }
+.tab[hidden] { display: none; }
 .tab.active {
   color: #fff;
   background: #0f1a17;
@@ -2050,7 +2051,7 @@ body.touch-active .bottom-right-group { right: 90px; bottom: 20px; }
 .tutorial-badge {
   width: 22px; height: 22px; border-radius: 2px;
   background: #ffc75a; color: #2a160a;
-  font-family: 'Pixelify Sans', var(--font-ui); font-size: 15px; font-weight: 700;
+  font-family: var(--font-ui); font-size: 14px; font-weight: 700;
 }
 .tutorial-badge.done { background: #a6e58f; }
 .tutorial-step-count {

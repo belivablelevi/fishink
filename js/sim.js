@@ -14,6 +14,7 @@ const game = {
   unlockedAchievements: new Set(),
   tutorialDone: false,
   upgradeTipDone: false,
+  researchTipDone: false,
   automationTutorialDone: false,
   rotatedOnce: false,        // has used R/Rotate on a belt at least once (hides the rotate hint)
   boatUsed: false,           // has boarded the boat at least once (hides the beach prompt)
@@ -315,6 +316,7 @@ function simUpdate(dt) {
 
   checkAchievements();
   maybeShowUpgradeTip();
+  maybeShowResearchTip();
   tutorialTick();
   tickParticles(dt);
   simUpdateWorkers(dt);
