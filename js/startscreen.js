@@ -70,6 +70,22 @@ const START_SCREENS = [
 
 // ── Screen renderers ───────────────────────────────────────────────────────────
 
+// The "0/20" counter above a name box, kept in step as the player types.
+function _wireNameCount(card, input) {
+  const count = card.querySelector('.ss-count');
+  const update = () => {
+    const n = input.value.length;
+    if (count) {
+      count.textContent = `${n}/${input.maxLength}`;
+      count.classList.toggle('full', n >= input.maxLength);
+    }
+  };
+  input.addEventListener('input', () => { input.style.borderColor = ''; update(); });
+  update();
+  return update;
+}
+
+
 function showAccountChoice(card, done) {
   card.innerHTML = `
     <div class="start-screen-title">Welcome to Fish INK!</div>
@@ -176,12 +192,14 @@ function showPickNameForGoogle(card, done, session) {
     card.innerHTML = `
       <div class="start-screen-title">Choose your name</div>
       <div class="start-screen-sub">Signed in with Google${emailHint}. Names are unique across all players.</div>
+      <div class="ss-field-head"><span>Your name</span><span class="ss-count">0/20</span></div>
       <input type="text" id="startGoogleNameInput" class="start-screen-input" maxlength="20" placeholder="Your name" autocomplete="off">
       ${errMsg ? `<div class="start-screen-error">${errMsg}</div>` : ''}
       <button id="startGoogleNameBtn" class="start-screen-btn">Let's go</button>
     `;
     const input = card.querySelector('#startGoogleNameInput');
     const btn   = card.querySelector('#startGoogleNameBtn');
+    const updateCount = _wireNameCount(card, input);
 
     const setErr = (msg) => {
       let el = card.querySelector('.start-screen-error');
@@ -193,6 +211,7 @@ function showPickNameForGoogle(card, done, session) {
       el.textContent = msg;
       input.style.borderColor = 'var(--c-red)';
       input.value = '';
+      updateCount();
       input.focus();
     };
 
@@ -275,12 +294,14 @@ function showPickName(card, done) {
       <button id="ssBtnBack" class="start-screen-back">&#8592; Back</button>
       <div class="start-screen-title">Choose your name</div>
       <div class="start-screen-sub">Names are unique across all players.</div>
+      <div class="ss-field-head"><span>Your name</span><span class="ss-count">0/20</span></div>
       <input type="text" id="startNameInput" class="start-screen-input" maxlength="20" placeholder="Your name" autocomplete="off">
       ${errMsg ? `<div class="start-screen-error">${errMsg}</div>` : ''}
       <button id="startNameBtn" class="start-screen-btn">Let's go</button>
     `;
     const input = card.querySelector('#startNameInput');
     const btn   = card.querySelector('#startNameBtn');
+    const updateCount = _wireNameCount(card, input);
     card.querySelector('#ssBtnBack').addEventListener('click', () => showSignUp(card, done));
 
     const setErr = (msg) => {
@@ -293,6 +314,7 @@ function showPickName(card, done) {
       el.textContent = msg;
       input.style.borderColor = 'var(--c-red)';
       input.value = '';
+      updateCount();
       input.focus();
     };
 
