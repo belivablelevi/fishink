@@ -1930,7 +1930,7 @@ function drawWorkers(ctx) {
         ctx.fillStyle = '#4dca7c';
         ctx.font = 'bold 6px sans-serif';
         ctx.textAlign = 'center';
-        ctx.fillText(`+${w.fish.length}🐟`, sx, sy - 7);
+        ctx.fillText(`+${w.fish.length}`, sx, sy - 7);
         ctx.textAlign = 'left';
       }
     }
@@ -2965,12 +2965,6 @@ function drawFrogPlaceOverlay(ctx, c0, c1, r0, r1) {
       if (hoverTile && hoverTile.c === c && hoverTile.r === r) {
         ctx.fillStyle = 'rgba(160,255,160,0.35)';
         ctx.fillRect(sx, sy, S, S);
-        ctx.fillStyle = 'rgba(255,255,255,0.9)';
-        ctx.font = 'bold 14px sans-serif';
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillText('🐸', sx + S/2, sy + S/2);
-        ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
       }
     }
   }

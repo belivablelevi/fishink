@@ -1,6 +1,6 @@
 // Fish INK Factory - game loop
 
-const GAME_VERSION = '1.13.0';
+const GAME_VERSION = '1.13.1';
 
 let canvas, ctx;
 let lastTime = 0;
@@ -222,7 +222,6 @@ function init() {
       loadingAnim.stop();
       const startGame = () => runStartScreens(() => {
         closeMainMenu();
-        document.getElementById('loadingScreen')?.classList.add('hidden');
         cashGuard.init(game.cash);
         if (!game.tutorialDone) startTutorial();
         else if (!game.automationTutorialDone) startPhase2Tutorial();
@@ -237,7 +236,6 @@ function init() {
         startGame();
         return;
       }
-      document.getElementById('loadingScreen')?.classList.add('hidden');
       showMainMenu(startGame);
     }, 200);
   };
@@ -290,14 +288,8 @@ function loop(ts) {
     console.error('Frame error (continuing):', err);
   }
 
-  // The first frame after images/world finish loading already has real
-  // pixels painted underneath, so this is when the loading screen can fade
-  // out without revealing a blank canvas.
-  if (!firstFrameDrawn) {
-    firstFrameDrawn = true;
-    const loadingScreen = document.getElementById('loadingScreen');
-    if (loadingScreen) loadingScreen.classList.add('hidden');
-  }
+  // Set once the game has painted real pixels (the Esc menu waits for this)
+  firstFrameDrawn = true;
 
   requestAnimationFrame(loop);
 }

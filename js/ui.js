@@ -16,9 +16,9 @@ function updateCloudStatusUI() {
     ? getCloudStatus() : { status: 'idle', lastSync: null };
   const name = typeof cloudUsername === 'function' ? cloudUsername() : '';
 
-  const icons  = { idle: '☁', syncing: '↑', synced: '✓', error: '✗' };
+  const icons  = { idle: '', syncing: '↑', synced: '✓', error: '✗' };
   const colors = { idle: '', syncing: 'var(--c-sky)', synced: 'var(--c-mint)', error: 'var(--c-red)' };
-  icon.textContent  = icons[status]  || '☁';
+  icon.textContent  = icons[status]  || '';
   icon.style.color  = colors[status] || '';
 
   if (!name) {
@@ -551,7 +551,7 @@ function renderBuildPanel() {
     divider.className = 'cat-divider';
     divider.dataset.cat = cat.id;
     divider.style.setProperty('--cat-color', cat.color);
-    divider.innerHTML = `<span class="cat-dot"></span>${cat.label}`;
+    divider.innerHTML = `${cat.label}`;
     grid.appendChild(divider);
 
     const row = document.createElement('div');
@@ -584,13 +584,8 @@ function renderBuildPanel() {
 
       const lock = document.createElement('div');
       lock.className = 'lock-badge';
-      lock.textContent = '🔒';
-
-      const pip = document.createElement('div');
-      pip.className = 'corner-pip';
 
       card.classList.toggle('locked', !isBlockUnlocked(id));
-      card.appendChild(pip);
 
       const slotIdx = PLACEABLE_IDS.indexOf(id);
       if (slotIdx < 9) {
@@ -1076,7 +1071,7 @@ function renderFishIndexPanel() {
     const divider = document.createElement('div');
     divider.className = 'cat-divider';
     divider.style.setProperty('--cat-color', catColor);
-    divider.innerHTML = `<span class="cat-dot"></span>${catName}` +
+    divider.innerHTML = `${catName}` +
       (claimed ? ` <span class="panel-hint" style="display:inline;margin:0 0 0 6px;color:#4dca7c;">✓ +$${bonus} claimed</span>`
                : ` <span class="panel-hint" style="display:inline;margin:0 0 0 6px;">${catCaught}/${specs.length} (complete for +$${bonus})</span>`);
     grid.appendChild(divider);
@@ -1103,7 +1098,6 @@ function renderFishIndexPanel() {
 
       const lock = document.createElement('div');
       lock.className = 'lock-badge';
-      lock.textContent = '🔒';
 
       card.appendChild(lock);
       card.appendChild(swatch);
@@ -1159,7 +1153,7 @@ function renderStatsPanel() {
   const divider = document.createElement('div');
   divider.className = 'cat-divider';
   divider.style.setProperty('--cat-color', '#f0c419');
-  divider.innerHTML = `<span class="cat-dot"></span>Achievements`;
+  divider.innerHTML = `Achievements`;
   statsPanelEl.appendChild(divider);
 
   const row = document.createElement('div');
@@ -1242,7 +1236,7 @@ function appendControlGroups(container) {
     const divider = document.createElement('div');
     divider.className = 'cat-divider';
     divider.style.setProperty('--cat-color', group.color);
-    divider.innerHTML = `<span class="cat-dot"></span>${group.label}`;
+    divider.innerHTML = `${group.label}`;
     container.appendChild(divider);
 
     for (const [combo, desc] of group.rows) {

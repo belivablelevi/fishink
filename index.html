@@ -40,19 +40,17 @@
 <body>
   <canvas id="canvas"></canvas>
 
-  <div id="loadingScreen" class="loading-screen">
-    <div class="loading-title">FISH INK</div>
-    <div class="loading-bar-track">
-      <div class="loading-bar-fill" id="loadingBarFill"></div>
-    </div>
-  </div>
-
-  <div id="mainMenu" class="main-menu hidden">
+  <div id="mainMenu" class="main-menu loading">
     <canvas id="beachCanvas" class="mm-beach"></canvas>
     <div class="mm-content">
       <header class="mm-header">
         <h1 class="mm-logo"><canvas id="mmLogo" width="150" height="50" role="img" aria-label="Fish INK"></canvas></h1>
       </header>
+      <div class="mm-stage">
+      <div class="mm-loading" role="progressbar" aria-label="Loading">
+        <div class="mm-loadbar" id="mmLoadBar"><div class="mm-loadgroove"><div class="mm-loadfill" id="loadingBarFill"></div></div></div>
+        <div class="mm-loadtext">Loading</div>
+      </div>
       <nav class="mm-signpost">
         <button class="mm-plank mm-plank-big" id="mmPlayBtn" data-point="right">Start Fishing</button>
         <button class="mm-plank" id="mmHowToBtn" data-point="left">How to Play</button>
@@ -61,6 +59,7 @@
         <button class="mm-plank" id="mmSoundBtn" data-point="left">Sound</button>
         <a class="mm-plank" href="https://discord.gg/XTun36fUcb" target="_blank" rel="noopener" data-point="right">Discord</a>
       </nav>
+      </div>
     </div>
     <div class="mm-version" id="mmVersion"></div>
   </div>
@@ -94,7 +93,7 @@
 <button class="game-menu-btn danger" id="restartGameBtn">Restart Game</button>
     <div class="game-menu-divider"></div>
     <div class="cloud-status-row">
-      <span class="cloud-status-icon" id="cloudStatusIcon">☁</span>
+      <span class="cloud-status-icon" id="cloudStatusIcon"></span>
       <span class="cloud-status-label" id="cloudStatusLabel">Not signed in</span>
       <button class="game-menu-btn cloud-sync-btn" id="cloudSyncBtn" style="display:none">Sync</button>
     </div>
@@ -178,7 +177,7 @@
       <button class="tab" data-tab="stats">Stats</button>
       <button class="tab" data-tab="research">Research</button>
       <button class="tab" data-tab="prestige">Prestige</button>
-      <button class="tab" data-tab="pets">🦎 Pets</button>
+      <button class="tab" data-tab="pets">Pets</button>
       <a href="https://discord.gg/XTun36fUcb" target="_blank" rel="noopener" class="tab-discord" title="Join the Discord"><img src="img/icon-discord.png" alt="Discord"></a>
       <a href="https://playtestyour.games/v/FSGK3SY2Z6" target="_blank" rel="noopener" class="tab-discord tab-playtest" title="Leave playtest feedback">Playtest</a>
       <div class="tab-hint">Tab to switch &middot; Esc to close</div>

@@ -418,3 +418,19 @@ function sfxMenuHover() {
   if (!_sfxGate('menuHover')) return;
   playTone({ freq: 520, slideTo: 390, dur: 0.045, type: 'triangle', vol: 0.08 });
 }
+
+// Beach critters on the title screen
+function sfxCritterGrab(isFrog) {
+  playTone({ freq: isFrog ? 620 : 880, slideTo: isFrog ? 940 : 1180, dur: 0.07, type: 'square', vol: 0.07 });
+}
+function sfxCritterFling() {
+  playNoise({ dur: 0.25, vol: 0.22, from: 500, to: 2400 });
+}
+function sfxCritterLand() {
+  if (!_sfxGate('critterLand')) return;
+  playTone({ freq: 160, slideTo: 80, dur: 0.06, type: 'triangle', vol: 0.2 });
+}
+function sfxSplash() {
+  playNoise({ dur: 0.38, vol: 0.4, from: 3200, to: 380 });
+  playTone({ freq: 320, slideTo: 110, dur: 0.14, type: 'sine', vol: 0.16 });
+}

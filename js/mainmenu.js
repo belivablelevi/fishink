@@ -340,7 +340,7 @@ function _mmPalm(g, t) {
   _mmBlob(g, '#7d522c', tx + 3, ty + 5, 3);
 }
 
-// Sandcastle, towel, frog and a crab on the beach.
+// Sandcastle and towel. The frog and crab are alive: see _mmCritters.
 function _mmBeachStuff(g, t) {
   const { W, H } = MM;
 
@@ -364,25 +364,131 @@ function _mmBeachStuff(g, t) {
   for (let i = 0; i < 8; i++) {
     _mmRect(g, i % 2 ? '#fff0d4' : '#e8745a', tx - i, ty + i * 2 - 8, 40, 2);
   }
+}
 
-  const img = IMAGES.frog_green;
-  if (img) {
-    const croaking = t % 6 > 4.6;
-    const col = (croaking ? 4 : 0) + Math.floor(t * (croaking ? 6 : 2)) % 3;
-    const fx = Math.round(W * 0.2), fy = Math.round(H * 0.9);
-    _mmBlob(g, 'rgba(120,90,50,0.3)', fx, fy + 6, 9, 2);
-    g.drawImage(img, col * 32, 0, 32, 32, fx - 16, fy - 16, 32, 32);
-  }
+// ─── Critters ────────────────────────────────────────────────────────────────
+// The frog and the crab can be picked up and flung. They live on a ground point
+// (x, y) with a height z above it, so a throw is a little arc: toward the top of
+// the screen means toward the sea. Into the sea they splash and float for a
+// moment, then find their way home.
+const MM_GRAB_R = 15;        // in scene pixels
+const MM_GRAVITY = 520;
+const MM_MAX_FLING = 330;
 
-  // Crab scuttles back and forth, pausing at each end
+function _mmResetCritters() {
+  MM.critters = ['frog', 'crab'].map(kind => ({
+    kind, state: 'idle', x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0,
+    angle: 0, spin: 0, timer: 0, bounces: 0, face: 0, moving: false, ripple: 0,
+    hopping: false, hopT: 0, hx: 0, hy: 0, hdx: 0, hdy: 0,
+  }));
+  MM.rings = []; MM.drops = [];
+  MM.held = null; MM.busy = false;
+}
+
+function _mmHome(c, t) {
+  if (c.kind === 'frog') return { x: Math.round(MM.W * 0.2), y: Math.round(MM.H * 0.9) + 14 };
+  // The crab scuttles back and forth, pausing at each end, clear of the signs
   const swing = Math.max(-1, Math.min(1, Math.sin(t * 0.35) * 1.4));
-  const x = Math.round(W * 0.4 + swing * W * 0.1), y = Math.round(H * 0.84);
-  const moving = Math.abs(swing) < 1;
-  const step = moving ? Math.floor(t * 9) % 2 : 0;
-  _mmRect(g, 'rgba(120,90,50,0.3)', x - 6, y + 5, 13, 2);
+  return { x: Math.round(MM.W * 0.33 + swing * MM.W * 0.07), y: Math.round(MM.H * 0.86) + 6, moving: Math.abs(swing) < 1 };
+}
+
+const _mmInWater = c => c.y < _mmShore(c.x) - 2;
+
+// 0 = facing the viewer, then counterclockwise in 45 degree steps (a row of the frog sheet)
+function _mmFaceRow(dx, dy) {
+  const a = Math.atan2(-dx, dy);
+  return Math.round(((a + Math.PI * 2) % (Math.PI * 2)) / (Math.PI / 4)) % 8;
+}
+
+function _mmSplash(x, y) {
+  MM.rings.push({ x, y, age: 0 });
+  for (let i = 0; i < 12; i++) {
+    const a = -Math.PI * (0.15 + 0.7 * Math.random()), s = 40 + Math.random() * 70;
+    MM.drops.push({ x, y, vx: Math.cos(a) * s * 0.6, vy: Math.sin(a) * s, life: 0 });
+  }
+}
+
+function _mmLand(c) {
+  c.z = 0;
+  if (_mmInWater(c)) {
+    c.state = 'floating'; c.timer = 0; c.ripple = 0;
+    c.vx = c.vy = c.vz = 0;
+    c.angle = c.kind === 'crab' ? Math.PI : 0;   // belly up
+    _mmSplash(c.x, c.y);
+    sfxSplash();
+    return;
+  }
+  sfxCritterLand();
+  if (-c.vz > 45 && c.bounces < 2) {
+    c.vz = -c.vz * 0.4; c.vx *= 0.55; c.vy *= 0.55; c.bounces++; c.z = 0.01;
+    return;
+  }
+  c.state = 'sitting'; c.timer = 0; c.angle = 0;
+  c.vx = c.vy = c.vz = 0;
+}
+
+function _mmUpdateCritter(c, t, dt) {
+  const home = _mmHome(c, t);
+  switch (c.state) {
+    case 'idle':
+      c.x = home.x; c.y = home.y; c.z = 0; c.angle = 0; c.face = 0; c.moving = !!home.moving;
+      break;
+    case 'flying': {
+      c.x += c.vx * dt; c.y += c.vy * dt; c.z += c.vz * dt;
+      c.vz -= MM_GRAVITY * dt;
+      c.angle += c.spin * dt;
+      if (c.x < 6 || c.x > MM.W - 6) { c.x = Math.max(6, Math.min(MM.W - 6, c.x)); c.vx *= -0.5; }
+      if (c.y < MM.horizon + 4) { c.y = MM.horizon + 4; c.vy = 0; }
+      if (c.y > MM.H - 3) { c.y = MM.H - 3; c.vy *= -0.4; }
+      if (c.z <= 0 && c.vz < 0) _mmLand(c);
+      break;
+    }
+    case 'floating':
+      c.timer += dt;
+      c.ripple += dt;
+      if (c.ripple > 0.75) { c.ripple = 0; MM.rings.push({ x: c.x, y: c.y, age: 0.3 }); }
+      if (c.timer > 2.2) { c.state = 'returning'; c.angle = 0; c.hopping = false; c.hopT = 0; }
+      break;
+    case 'sitting':
+      c.timer += dt;
+      if (c.timer > 2.2) { c.state = 'returning'; c.hopping = false; c.hopT = 0; }
+      break;
+    case 'returning': {
+      const dx = home.x - c.x, dy = home.y - c.y, d = Math.hypot(dx, dy);
+      if (d < 2 && !c.hopping) { c.state = 'idle'; break; }
+      // Frogs hop; a crab hops too while it is still in the water, then scuttles
+      if (c.hopping || c.kind === 'frog' || _mmInWater(c)) {
+        c.hopT += dt;
+        if (!c.hopping) {
+          if (c.hopT > 0.18) {
+            const hd = Math.min(d, 34);
+            c.hopping = true; c.hopT = 0; c.hx = c.x; c.hy = c.y;
+            c.hdx = dx / d * hd; c.hdy = dy / d * hd;
+            c.face = _mmFaceRow(dx, dy);
+          }
+        } else {
+          const k = c.hopT / 0.4;
+          if (k >= 1) { c.x = c.hx + c.hdx; c.y = c.hy + c.hdy; c.z = 0; c.hopping = false; c.hopT = 0; }
+          else { c.x = c.hx + c.hdx * k; c.y = c.hy + c.hdy * k; c.z = Math.sin(k * Math.PI) * 9; }
+        }
+      } else {
+        const step = Math.min(d, 70 * dt);
+        c.x += dx / d * step; c.y += dy / d * step; c.z = 0;
+        c.moving = true;
+      }
+      break;
+    }
+  }
+}
+
+function _mmCrabSprite(step, wave) {
+  const cv = MM.crabCv || (MM.crabCv = Object.assign(document.createElement('canvas'), { width: 24, height: 16 }));
+  const g = cv.getContext('2d');
+  g.clearRect(0, 0, 24, 16);
+  const x = 12, y = 6;
   for (const side of [-1, 1]) {
     for (let i = 0; i < 3; i++) _mmRect(g, '#a8382c', x + side * (5 + i * 2), y + 2 + ((i + step) % 2), 1, 3);
-    _mmRect(g, '#d9503e', x + side * 7 - 1, y - 4 - (moving ? 0 : Math.floor(t * 3) % 2), 4, 3);
+    _mmRect(g, '#d9503e', x + side * 7 - 1, y - 4 - wave, 4, 3);
   }
   _mmRect(g, '#d9503e', x - 5, y, 11, 5);
   _mmRect(g, '#f07a5e', x - 4, y, 9, 1);
@@ -390,6 +496,146 @@ function _mmBeachStuff(g, t) {
     _mmRect(g, '#a8382c', x + side, y - 2, 1, 2);
     _mmRect(g, '#1a1a2a', x + side, y - 3, 1, 1);
   }
+  return cv;
+}
+
+function _mmDrawCritter(g, c, t) {
+  const gx = Math.round(c.x), gy = Math.round(c.y), z = Math.round(c.z);
+  const floating = c.state === 'floating';
+  const air = c.state === 'flying' || c.state === 'held';
+
+  if (floating) {
+    _mmRect(g, 'rgba(234,250,245,0.7)', gx - 8, gy - 1, 16, 1);
+  } else {
+    const k = Math.max(0.35, 1 - c.z / 40);
+    _mmBlob(g, `rgba(120,90,50,${(0.3 * k).toFixed(2)})`, gx, gy, Math.round((c.kind === 'frog' ? 9 : 6) * k), c.kind === 'frog' ? 2 : 1);
+  }
+
+  g.save();
+  if (floating) {                       // only the part above the waterline shows
+    g.beginPath(); g.rect(gx - 24, gy - 44, 48, 43); g.clip();
+  }
+  const sink = floating ? 3 + Math.round(Math.sin(t * 5)) : 0;
+  if (c.kind === 'frog') {
+    const img = IMAGES.frog_green;
+    if (img) {
+      let row = 0, col;
+      if (air) col = 9 + Math.floor(t * 8) % 2;
+      else if (c.hopping) { row = c.face; col = 9; }
+      else if (c.state === 'returning') { row = c.face; col = 0; }
+      else if (floating) col = Math.floor(t * 3) % 3;
+      else {
+        const croaking = t % 6 > 4.6;
+        col = (croaking ? 4 : 0) + Math.floor(t * (croaking ? 6 : 2)) % 3;
+      }
+      if (c.state === 'flying') row = _mmFaceRow(c.vx, c.vy - c.vz);
+      g.drawImage(img, col * 32, row * 32, 32, 32, gx - 16, gy - 30 - z + sink, 32, 32);
+    }
+  } else {
+    const wave = air ? Math.floor(t * 12) % 2 : (c.moving ? 0 : Math.floor(t * 3) % 2);
+    const step = air ? Math.floor(t * 18) % 2 : (c.moving ? Math.floor(t * 9) % 2 : 0);
+    g.translate(gx, gy - 5 - z + sink);
+    if (c.angle) g.rotate(c.angle);
+    g.drawImage(_mmCrabSprite(step, wave), -12, -7);
+  }
+  g.restore();
+}
+
+function _mmCritters(g, t, dt) {
+  if (!MM.critters) _mmResetCritters();
+  for (const c of MM.critters) _mmUpdateCritter(c, t, dt);
+
+  // Whoever is further down the beach is in front; anything in the air is on top
+  const grounded = MM.critters.filter(c => c.state !== 'flying' && c.state !== 'held').sort((a, b) => a.y - b.y);
+  const aloft = MM.critters.filter(c => c.state === 'flying' || c.state === 'held');
+  for (const c of grounded) _mmDrawCritter(g, c, t);
+  for (const c of aloft) _mmDrawCritter(g, c, t);
+
+  for (let i = MM.rings.length - 1; i >= 0; i--) {
+    const r = MM.rings[i];
+    r.age += dt;
+    if (r.age > 0.8) { MM.rings.splice(i, 1); continue; }
+    const radius = 3 + r.age * 20, alpha = (1 - r.age / 0.8).toFixed(2);
+    for (let a = 0; a < 16; a++) {
+      const ang = a / 16 * Math.PI * 2;
+      _mmRect(g, `rgba(234,250,245,${alpha})`, r.x + Math.cos(ang) * radius, r.y + Math.sin(ang) * radius * 0.35, 1, 1);
+    }
+  }
+  for (let i = MM.drops.length - 1; i >= 0; i--) {
+    const d = MM.drops[i];
+    d.life += dt; d.x += d.vx * dt; d.y += d.vy * dt; d.vy += 300 * dt;
+    if (d.life > 0.55) { MM.drops.splice(i, 1); continue; }
+    _mmRect(g, '#eafaf5', d.x, d.y, 1, 2);
+  }
+  MM.busy = MM.rings.length > 0 || MM.drops.length > 0
+    || MM.critters.some(c => c.state === 'held' || c.state === 'flying' || c.state === 'returning');
+}
+
+// Pointer handling: grab on press, throw on release
+function _mmWireCritters(root) {
+  root.style.touchAction = 'none';
+  const point = e => {
+    const r = MM.canvas.getBoundingClientRect();
+    return { x: (e.clientX - r.left) * MM.W / r.width, y: (e.clientY - r.top) * MM.H / r.height };
+  };
+  const centre = c => ({ x: c.x, y: c.y - 6 - c.z });
+  const pick = p => {
+    let best = null, nearest = MM_GRAB_R;
+    for (const c of MM.critters || []) {
+      const m = centre(c), d = Math.hypot(p.x - m.x, p.y - m.y);
+      if (d < nearest) { nearest = d; best = c; }
+    }
+    return best;
+  };
+  // Keeps the sprite under the pointer; the ground point follows, clamped to the beach
+  const carry = (h, p) => {
+    const c = h.c, cx = p.x + h.dx, cy = p.y + h.dy;
+    c.x = Math.max(4, Math.min(MM.W - 4, cx));
+    c.y = Math.max(MM.horizon + 4, Math.min(MM.H - 3, cy + 18));
+    c.z = Math.max(0, c.y - 6 - cy);
+    h.samples.push({ t: performance.now(), x: c.x, y: cy });
+    while (h.samples.length > 2 && h.samples[0].t < performance.now() - 110) h.samples.shift();
+  };
+  const release = e => {
+    const h = MM.held;
+    if (!h || e.pointerId !== h.id) return;
+    MM.held = null;
+    root.style.cursor = '';
+    const c = h.c, s = h.samples, a = s[0], b = s[s.length - 1];
+    const span = (b.t - a.t) / 1000;
+    let vx = 0, vy = 0;
+    if (span > 0.015 && performance.now() - b.t < 80) { vx = (b.x - a.x) / span; vy = (b.y - a.y) / span; }
+    const speed = Math.hypot(vx, vy), cap = Math.min(1, MM_MAX_FLING / Math.max(speed, 1));
+    c.vx = vx * 0.55 * cap; c.vy = vy * 0.55 * cap;
+    c.vz = speed > 40 ? 70 + Math.min(speed, 600) * 0.12 : 0;
+    c.spin = c.kind === 'crab' ? (vx >= 0 ? 1 : -1) * Math.min(14, speed * 0.03) : 0;
+    c.angle = 0; c.bounces = 0; c.state = 'flying';
+    if (speed > 150) sfxCritterFling();
+  };
+
+  root.addEventListener('pointerdown', e => {
+    if (!MM.open || e.button !== 0 || e.target.closest('.mm-plank, button, a')) return;
+    const p = point(e), c = pick(p);
+    if (!c) return;
+    e.preventDefault();
+    root.setPointerCapture(e.pointerId);
+    audioUnlock();
+    sfxCritterGrab(c.kind === 'frog');
+    const m = centre(c);
+    c.state = 'held'; c.hopping = false; c.angle = 0;
+    MM.held = { c, id: e.pointerId, dx: m.x - p.x, dy: m.y - p.y, samples: [] };
+    carry(MM.held, p);
+    root.style.cursor = 'grabbing';
+  });
+  root.addEventListener('pointermove', e => {
+    const h = MM.held;
+    if (h) { if (e.pointerId === h.id) carry(h, point(e)); return; }
+    if (MM.open && e.pointerType === 'mouse') {
+      root.style.cursor = !e.target.closest('.mm-plank, button, a') && pick(point(e)) ? 'grab' : '';
+    }
+  });
+  root.addEventListener('pointerup', release);
+  root.addEventListener('pointercancel', release);
 }
 
 // ─── Logo ────────────────────────────────────────────────────────────────────
@@ -491,6 +737,7 @@ function _mmDraw(dt) {
   _mmDock(g, t);
   _mmPalm(g, t);
   _mmBeachStuff(g, t);
+  _mmCritters(g, t, dt);
   _mmDrawLogo(t);
 }
 
@@ -506,6 +753,7 @@ function _mmResize() {
   MM.horizon = Math.round(MM.H * 0.4);
   MM.shoreY = Math.round(MM.H * 0.67);
   _mmPaintBackdrop();
+  _mmResetCritters();
   _mmSizeLogo();
   _mmDraw(0);
 }
@@ -515,7 +763,8 @@ function _mmLoop(ts) {
   MM.raf = requestAnimationFrame(_mmLoop);
   const dt = Math.min((ts - (MM.last || ts)) / 1000, 0.1);
   // The scene is slow and chunky, 30 frames a second is plenty.
-  if (MM.last && dt < 1 / 31) return;
+  // (unless something is being flung: that wants every frame)
+  if (!MM.busy && MM.last && dt < 1 / 31) return;
   MM.last = ts;
   MM.t += dt;
   _mmDraw(dt);
@@ -684,8 +933,14 @@ function _mmWire(root) {
     audioUnlock();
     e.stopPropagation();
   }, true);
+}
 
-  window.addEventListener('resize', () => { if (MM.open) _mmResize(); });
+// Without a name the leaderboard panel offers to make one, which would skip
+// the account screen that comes after Play. Only show it to named players.
+function _mmShowBoardSign(root) {
+  const named = !!getLeaderboardName();
+  document.getElementById('mmLeaderboardBtn').hidden = !named;
+  root.classList.toggle('no-board', !named);
 }
 
 // midGame: opened with Esc while playing, so Esc also closes it again
@@ -696,20 +951,18 @@ function showMainMenu(onPlay, midGame = false) {
   MM.onPlay = onPlay;
   MM.midGame = midGame;
   MM.open = true;
+  MM.loading = false;
   MM.last = 0;
+  cancelAnimationFrame(MM.raf);            // the loading screen's loop, if it is still running
   clearTimeout(MM.hideTimer);              // reopened while still fading out
 
   const returning = game.fishSold > 0 || game.lifetimeEarned > 0;
   document.getElementById('mmPlayBtn').textContent =
     midGame ? 'Back to Fishing' : returning ? 'Keep Fishing' : 'Start Fishing';
   document.getElementById('mmVersion').textContent = `v${GAME_VERSION}`;
-  // Without a name the leaderboard panel offers to make one, which would skip
-  // the account screen that comes after Play. Only show it to named players.
-  const named = !!getLeaderboardName();
-  document.getElementById('mmLeaderboardBtn').hidden = !named;
-  root.classList.toggle('no-board', !named);
+  _mmShowBoardSign(root);
 
-  root.classList.remove('hidden', 'leaving', 'playing');
+  root.classList.remove('hidden', 'leaving', 'playing', 'loading');
   document.body.classList.add('menu-open');
   if (!MM.wired) { MM.wired = true; _mmWire(root); }
   _mmResize();
@@ -724,7 +977,8 @@ function showMainMenu(onPlay, midGame = false) {
 function closeMainMenu() {
   if (!MM.open) return;
   MM.open = false;
-  sfxMenuClose();
+  if (!MM.loading) sfxMenuClose();         // leaving the loading screen is silent
+  MM.loading = false;
   cancelAnimationFrame(MM.raf);
   _mmClosePanels();
   document.body.classList.remove('menu-open');
@@ -732,3 +986,24 @@ function closeMainMenu() {
   root.classList.add('leaving');
   MM.hideTimer = setTimeout(() => root.classList.add('hidden'), 500);
 }
+
+// ─── Loading ─────────────────────────────────────────────────────────────────
+// The title screen is up while the game loads, with a plank progress bar where
+// the signs go. showMainMenu then swaps the bar for the signs, and closeMainMenu
+// fades it all out when the game starts without a title (after a restart).
+function startMenuLoading() {
+  MM.canvas = document.getElementById('beachCanvas');
+  MM.ctx = MM.canvas.getContext('2d');
+  MM.open = true;
+  MM.loading = true;
+  document.body.classList.add('menu-open');
+  _mmShowBoardSign(document.getElementById('mainMenu'));   // same layout as the title, so the logo stays put
+  document.getElementById('mmLoadBar').style.backgroundImage = `url(${_mmPlankTexture(23, 'none')})`;
+  _mmResize();
+  window.addEventListener('resize', () => { if (MM.open) _mmResize(); });
+  if (!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+    _mmWireCritters(document.getElementById('mainMenu'));
+    MM.raf = requestAnimationFrame(_mmLoop);
+  }
+}
+startMenuLoading();

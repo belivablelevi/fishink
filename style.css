@@ -207,13 +207,6 @@ html, body {
   margin: 16px 0 8px;
 }
 .cat-divider:first-child { margin-top: 2px; }
-.cat-dot {
-  width: 7px; height: 7px;
-  border-radius: 50%;
-  background: var(--cat-color, var(--c-muted));
-  box-shadow: 0 0 6px var(--cat-color, transparent);
-}
-
 .cat-row {
   display: grid;
   grid-template-columns: repeat(6, 1fr);
@@ -246,16 +239,6 @@ html, body {
 .item-card .cost.afford { color: var(--c-mint); }
 .item-card .stat { font-family: var(--font-mono); font-size: 10px; color: var(--c-sky); margin-top: 2px; }
 
-.corner-pip {
-  position: absolute;
-  top: 6px; right: 6px;
-  width: 7px; height: 7px;
-  border-radius: 50%;
-  background: var(--cat-color, var(--c-muted));
-  opacity: 0;
-}
-.item-card.selected .corner-pip { opacity: 1; }
-
 .slot-badge {
   position: absolute;
   top: 6px; left: 6px;
@@ -268,11 +251,29 @@ html, body {
   padding: 1px 4px;
 }
 
+/* A small padlock drawn from two boxes, so it needs no emoji */
 .lock-badge {
   position: absolute;
   bottom: 6px; left: 6px;
-  font-size: 10px;
+  width: 9px; height: 11px;
   opacity: 0;
+}
+.lock-badge::before {
+  content: '';
+  position: absolute;
+  left: 1.5px; top: 0;
+  width: 6px; height: 6px;
+  border: 2px solid #c9ccd4;
+  border-bottom: none;
+  border-radius: 3px 3px 0 0;
+}
+.lock-badge::after {
+  content: '';
+  position: absolute;
+  left: 0; bottom: 0;
+  width: 9px; height: 6px;
+  background: #c9ccd4;
+  border-radius: 1px;
 }
 .item-card.disabled .lock-badge { opacity: 0.8; }
 .item-card.locked .lock-badge { opacity: 0.95; }
@@ -619,7 +620,6 @@ body.touch-active .machines-panel { bottom: 144px; }
   color: #70cd18;
   transition: color 0.1s, transform 0.1s;
 }
-.cash-hud.cash-hud-pulse { color: #a0f040; transform: scale(1.08); }
 .cash-hud-icon { width: 36px; height: 36px; image-rendering: pixelated; flex-shrink: 0; }
 body.touch-active .cash-hud { bottom: 20px; left: 90px; }
 
@@ -1006,7 +1006,7 @@ body.touch-active .cash-hud { bottom: 20px; left: 90px; }
   background: linear-gradient(180deg, rgba(18,30,26,0.98), rgba(9,16,14,0.98));
   border: 1px solid rgba(232,196,63,0.35);
   border-radius: 12px;
-  box-shadow: 0 14px 32px rgba(0,0,0,0.55), 0 0 0 1px rgba(0,0,0,0.4), 0 0 22px rgba(232,196,63,0.10);
+  box-shadow: 0 14px 32px rgba(0,0,0,0.55), 0 0 0 1px rgba(0,0,0,0.4);
   padding: 16px 20px 14px;
   text-align: center;
   overflow: hidden;
@@ -1019,10 +1019,9 @@ body.touch-active .cash-hud { bottom: 20px; left: 90px; }
   from { opacity: 0; translate: 0 16px; }
   to   { opacity: 1; translate: 0 0; }
 }
-/* Brief green pulse when a step is completed. */
+/* Green border when a step is completed. */
 .tutorial-overlay.tut-done {
   border-color: rgba(77,202,124,0.9);
-  box-shadow: 0 14px 32px rgba(0,0,0,0.55), 0 0 30px rgba(77,202,124,0.45);
 }
 
 /* Thin bar across the top of the card: how far through the whole tutorial. */
@@ -1030,7 +1029,6 @@ body.touch-active .cash-hud { bottom: 20px; left: 90px; }
 .tutorial-progress-fill {
   height: 100%; width: 0;
   background: linear-gradient(90deg, #e8a030, #f0d060);
-  box-shadow: 0 0 8px rgba(240,208,96,0.7);
   transition: width 0.5s cubic-bezier(.3,.8,.3,1);
 }
 .tutorial-head { display: flex; align-items: center; justify-content: center; gap: 8px; margin-bottom: 7px; }
@@ -1039,10 +1037,9 @@ body.touch-active .cash-hud { bottom: 20px; left: 90px; }
   display: inline-flex; align-items: center; justify-content: center;
   background: var(--c-accent); color: #1a1208;
   font-size: 11px; font-weight: 800; line-height: 1;
-  box-shadow: 0 0 0 3px rgba(232,160,48,0.22);
   flex: none;
 }
-.tutorial-badge.done { background: var(--c-mint); box-shadow: 0 0 0 3px rgba(77,202,124,0.25); }
+.tutorial-badge.done { background: var(--c-mint); }
 /* The joystick (110px tall) and action buttons (60px tall, stacked) sit in
    the same bottom corners on touch devices - lift the tutorial box clear of
    both instead of letting it sit underneath them. */
@@ -1111,7 +1108,7 @@ body.touch-active .tutorial-step-hint  { font-size: 10.5px; margin: 0 0 5px; }
 .tutorial-nav:hover:not(:disabled) { background: rgba(255,255,255,0.18); }
 .tutorial-nav:disabled { opacity: 0.25; cursor: default; }
 .tutorial-overlay.reviewing { border-color: rgba(126,200,227,0.7); }
-.tutorial-overlay.reviewing .tutorial-badge { background: var(--c-sky); box-shadow: 0 0 0 3px rgba(126,200,227,0.25); }
+.tutorial-overlay.reviewing .tutorial-badge { background: var(--c-sky); }
 .tutorial-overlay.reviewing .tutorial-step-count { color: var(--c-sky); }
 
 /* Cash meter inside the live hint pill (the "fund" step). */
@@ -1214,28 +1211,18 @@ body.touch-active .tutorial-step-hint  { font-size: 10.5px; margin: 0 0 5px; }
   cursor: pointer;
   box-shadow: 0 2px 0 #8a5a10, 0 4px 10px rgba(0,0,0,0.35);
   transition: transform 0.1s, filter 0.15s;
-  animation: tutNextPulse 1.6s ease-in-out infinite;
 }
 .tutorial-next-btn:hover { filter: brightness(1.1); }
 .tutorial-next-btn:active { transform: translateY(2px); box-shadow: 0 0 0 #8a5a10, 0 2px 6px rgba(0,0,0,0.35); }
-@keyframes tutNextPulse {
-  0%, 100% { box-shadow: 0 2px 0 #8a5a10, 0 4px 10px rgba(0,0,0,0.35), 0 0 0 0 rgba(240,176,64,0.5); }
-  50%      { box-shadow: 0 2px 0 #8a5a10, 0 4px 10px rgba(0,0,0,0.35), 0 0 0 7px rgba(240,176,64,0); }
-}
 .tutorial-next-btn.hidden, .tutorial-skip-choice.hidden, .tutorial-skip-btn.hidden { display: none; }
 .tutorial-skip-choice { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; align-items: center; }
 .tutorial-skip-q { width: 100%; font-size: 12px; font-weight: 700; color: var(--c-text); }
 
-/* Pulsing ring on the DOM element a step points at, plus a bobbing arrow
+/* Ring around the DOM element a step points at, plus a bobbing arrow
    (positioned by tutorial.js) so a first-time player can see where to click. */
 .tutorial-ui-highlight {
   outline: 2px solid #e8c43f !important;
   outline-offset: 2px;
-  animation: tutUiPulse 1.1s ease-in-out infinite;
-}
-@keyframes tutUiPulse {
-  0%, 100% { box-shadow: 0 0 0 0 rgba(232,196,63,0.6); }
-  50%      { box-shadow: 0 0 0 9px rgba(232,196,63,0); }
 }
 .tutorial-ui-arrow {
   position: fixed;
@@ -1272,7 +1259,7 @@ body.touch-active .tutorial-step-hint  { font-size: 10.5px; margin: 0 0 5px; }
 
 /* ─── Build hint button ─────────────────────────────────────────────────────── */
 /* Persistent "B - Build" shortcut shown in the lower-right when not in
-   build mode. Pulses during the tutorial's build_open step. */
+   build mode. Outlined during the tutorial's build_open step. */
 .bottom-right-group {
   position: fixed;
   bottom: 24px;
@@ -1316,14 +1303,8 @@ body.touch-active .bottom-right-group { right: 90px; bottom: 20px; }
   font-size: 13px;
   font-weight: 600;
 }
-/* Pulsing glow when tutorial is asking the player to press B */
-.build-hint-pulse .build-hint-key {
-  animation: buildKeyPulse 1s ease-in-out infinite;
-}
-@keyframes buildKeyPulse {
-  0%, 100% { box-shadow: 0 0 0 0 rgba(232,160,48,0.7); }
-  50%       { box-shadow: 0 0 0 10px rgba(232,160,48,0); }
-}
+/* While the tutorial asks the player to press B, the key badge is outlined */
+.build-hint-pulse .build-hint-key { outline: 2px solid #e8c43f; outline-offset: 2px; }
 
 /* ─── Bulk Edit trigger button ───────────────────────────────────────────────── */
 .bulk-select-trigger {
@@ -1602,46 +1583,6 @@ body.touch-active .bottom-right-group { right: 90px; bottom: 20px; }
 }
 .bs-btn-apply:hover { filter: brightness(1.1); }
 .bs-btn-apply:active { transform: scale(0.98); }
-
-/* ─── Loading screen - covers the blank canvas while images/world load ──────── */
-.loading-screen {
-  position: fixed;
-  inset: 0;
-  z-index: 100;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 22px;
-  background: var(--c-bg);
-  transition: opacity 0.3s ease;
-}
-.loading-screen.hidden {
-  opacity: 0;
-  pointer-events: none;
-}
-.loading-title {
-  font-family: var(--font-ui);
-  font-size: 22px;
-  font-weight: 600;
-  letter-spacing: 0.16em;
-  color: var(--c-text);
-}
-.loading-bar-track {
-  position: relative;
-  width: 200px;
-  height: 3px;
-  border-radius: 999px;
-  background: var(--c-border);
-  overflow: hidden;
-}
-.loading-bar-fill {
-  height: 100%;
-  width: 4%;
-  border-radius: 999px;
-  background: var(--c-mint);
-  transition: width 0.25s ease-out;
-}
 
 /* ─── Start-screen queue - one-time screens shown before gameplay begins ──── */
 .start-screen-overlay {
@@ -2072,18 +2013,6 @@ body.touch-active .bottom-right-group { right: 90px; bottom: 20px; }
   transition-property: background, color, border-color, transform;
 }
 
-/* ─── Cash HUD pulse animation ──────────────────────────────────────────────
-   The JS adds .cash-hud-pulse on every cash increase; the existing JS already
-   handles adding/removing the class. This makes the pulse look softer. */
-@keyframes cashPulse {
-  0%   { box-shadow: 0 0 0 0 rgba(77,202,124,0.5); }
-  60%  { box-shadow: 0 0 0 6px rgba(77,202,124,0); }
-  100% { box-shadow: 0 0 0 0 rgba(77,202,124,0); }
-}
-.cash-hud-pulse {
-  animation: cashPulse 0.5s ease-out forwards !important;
-}
-
 
 /* ─── Build item hover card (replaces the native single-line title tooltip) ─── */
 .item-tip {
@@ -2266,6 +2195,54 @@ body.touch-active .bottom-right-group { right: 90px; bottom: 20px; }
   .mm-plank-big { grid-column: 1 / -1; width: 270px; height: 52px; font-size: 24px; }
   .main-menu:not(.no-board) .mm-plank:last-child { grid-column: 1 / -1; }
 }
+
+/* ─── Loading: the title screen with a plank progress bar where the signs go ── */
+.mm-stage { position: relative; display: flex; justify-content: center; }
+.mm-loading {
+  display: none;
+  position: absolute;
+  left: 50%;
+  top: 14%;
+  transform: translateX(-50%);
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  pointer-events: none;
+}
+.main-menu.loading .mm-loading { display: flex; }
+.mm-loadbar {
+  position: relative;
+  width: clamp(240px, 46vh, 340px);
+  aspect-ratio: 96 / 22;
+  background-size: 100% 100%;
+  image-rendering: pixelated;
+  filter: drop-shadow(0 4px 0 rgba(40, 24, 10, 0.3));
+}
+.mm-loadgroove {
+  position: absolute;
+  left: 17%; right: 17%; top: 29%; bottom: 29%;
+  background: #3a2210;
+  border: 2px solid #2f1c0e;
+  border-radius: 3px;
+  box-shadow: inset 0 2px 0 rgba(0, 0, 0, 0.35);
+  overflow: hidden;
+}
+.mm-loadfill {
+  height: 100%;
+  width: 4%;
+  background: repeating-linear-gradient(90deg, #ffc75a 0 6px, #f2764f 6px 8px);
+  transition: width 0.25s ease-out;
+}
+.mm-loadtext {
+  font-size: clamp(18px, 3vh, 24px);
+  font-weight: 700;
+  color: #fff3d6;
+  text-shadow: 0 2px 0 #2f1c0e;
+}
+/* The signs fade in once the game has loaded */
+.mm-signpost { transition: opacity 0.45s ease; }
+.main-menu.loading .mm-signpost { visibility: hidden; opacity: 0; }
+@media (max-height: 520px) { .mm-loading { top: 6%; } }
 
 /* Menus opened from the title screen sit on top of it */
 body.menu-open .leaderboard-panel,
