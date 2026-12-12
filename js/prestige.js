@@ -9,11 +9,12 @@ const PRESTIGE_UPGRADES = [
   { id: 'globalSell',  name: 'Veteran Trader',    desc: '+2% sell price per level (all sales)',               baseCost: 1, costMult: 1.6, maxLevel: 15 },
   { id: 'fasterStart', name: 'Quick Start',       desc: '+10% catch/process speed per level',                 baseCost: 1, costMult: 1.6, maxLevel: 10 },
   { id: 'unlockGate',  name: 'Industry Contacts', desc: 'Research unlock threshold lowered by $5,000/level',  baseCost: 1, costMult: 1.7, maxLevel: 8 },
+  { id: 'expressBelts', name: 'Express Belts',    desc: 'Unlocks Express Belts in the build menu: each tile carries two fish and takes two in at once. The belts themselves cost $2,500 each.', baseCost: 25, costMult: 1, maxLevel: 1 },
   { id: 'islandStart', name: 'Head Start',        desc: '+1 free island ring at run start per level',         baseCost: 2, costMult: 2.0, maxLevel: 5 },
 ];
 
 const prestigeTokens = { total: 0 };
-const prestigeLevels = { startCash: 0, globalSell: 0, fasterStart: 0, unlockGate: 0, islandStart: 0 };
+const prestigeLevels = { startCash: 0, globalSell: 0, fasterStart: 0, unlockGate: 0, islandStart: 0, expressBelts: 0 };
 
 // Separate localStorage key from the run save - must survive restartGame()'s
 // removeItem(SAVE_KEY) wipe, so prestige progress isn't lost on reset.
@@ -59,7 +60,12 @@ function buyPrestigeUpgrade(id) {
   // Seed Capital only feeds game.cash at sim init, so without this the
   // purchase would do nothing until the player actually prestiges.
   if (id === 'startCash') { game.cash += STARTCASH_PER_LEVEL; cashGuard.grant(STARTCASH_PER_LEVEL); }
-  queueToast(`${def.name} upgraded! (Lv ${prestigeLevels[id]})`, '#4dca7c');
+  if (id === 'expressBelts') {
+    queueToast('Express Belts unlocked! Find them in the build menu.', '#e8c43f');
+    if (typeof refreshBuildPanel === 'function') refreshBuildPanel();
+  } else {
+    queueToast(`${def.name} upgraded! (Lv ${prestigeLevels[id]})`, '#4dca7c');
+  }
   return true;
 }
 

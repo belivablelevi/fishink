@@ -57,11 +57,11 @@
         <button class="mm-plank" id="mmControlsBtn" data-point="right">Controls</button>
         <button class="mm-plank" id="mmLeaderboardBtn" data-point="right">Leaderboard</button>
         <button class="mm-plank" id="mmSoundBtn" data-point="left">Sound</button>
-        <a class="mm-plank" href="https://discord.gg/XTun36fUcb" target="_blank" rel="noopener" data-point="right">Discord</a>
       </nav>
       </div>
     </div>
     <div class="mm-version" id="mmVersion"></div>
+    <a class="mm-discord" href="https://discord.gg/XTun36fUcb" target="_blank" rel="noopener" title="Join the Discord" aria-label="Join the Discord"><img src="img/icon-discord.png" alt="" draggable="false"></a>
   </div>
 
   <button id="menuOpenBtn" class="mm-open-btn" title="Open the menu">&#9776; Menu</button>
@@ -133,10 +133,12 @@
   <div id="tutorialOverlay" class="tutorial-overlay hidden">
     <div class="tutorial-progress"><div class="tutorial-progress-fill" id="tutorialProgressFill"></div></div>
     <div class="tutorial-head">
-      <button class="tutorial-nav" id="tutorialBackBtn" onclick="tutorialBack()" title="Previous step">&#8249;</button>
       <div class="tutorial-badge" id="tutorialBadge">1</div>
       <div class="tutorial-step-count" id="tutorialStepCount"></div>
-      <button class="tutorial-nav" id="tutorialFwdBtn" onclick="tutorialForward()" title="Next step">&#8250;</button>
+      <div class="tutorial-navs">
+        <button class="tutorial-nav" id="tutorialBackBtn" onclick="tutorialBack()" title="Previous step">&#8249;</button>
+        <button class="tutorial-nav" id="tutorialFwdBtn" onclick="tutorialForward()" title="Next step">&#8250;</button>
+      </div>
     </div>
     <div class="tutorial-step-text" id="tutorialStepText"></div>
     <div class="tutorial-step-why" id="tutorialStepWhy"></div>
@@ -148,6 +150,12 @@
     <div class="tutorial-skip-choice hidden" id="tutorialSkipChoice"></div>
   </div>
   <div id="tutorialUiArrow" class="tutorial-ui-arrow hidden">▼</div>
+
+  <div class="stats-hud" id="statsHud">
+    <div class="stats-row"><span>Fish sold</span><b id="statsSold">0</b></div>
+    <div class="stats-row"><span>Lifetime</span><b id="statsLifetime">$0</b></div>
+    <div class="stats-row stats-clock"><b id="statsClock"></b></div>
+  </div>
 
   <div id="cashHud" class="cash-hud">
     <img id="cashHudIcon" class="cash-hud-icon" src="img/icon-money.png" alt="">
@@ -166,6 +174,7 @@
     <div class="menu-header">
       <div class="menu-title">FISH INK <span>BUILD MENU</span></div>
       <div class="menu-header-right">
+        <div class="tab-hint">Tab to switch &middot; Esc to close</div>
         <div class="menu-cash" id="menuCash">$0</div>
         <button class="menu-close" id="menuCloseBtn" title="Close (Esc)">&times;</button>
       </div>
@@ -180,7 +189,6 @@
       <button class="tab" data-tab="pets">Pets</button>
       <a href="https://discord.gg/XTun36fUcb" target="_blank" rel="noopener" class="tab-discord" title="Join the Discord"><img src="img/icon-discord.png" alt="Discord"></a>
       <a href="https://playtestyour.games/v/FSGK3SY2Z6" target="_blank" rel="noopener" class="tab-discord tab-playtest" title="Leave playtest feedback">Playtest</a>
-      <div class="tab-hint">Tab to switch &middot; Esc to close</div>
     </div>
     <div class="panel">
       <div class="tab-panel" data-panel="build" id="buildPanel"></div>
@@ -195,7 +203,7 @@
 
   <!-- Bulk select drag overlay + rect -->
   <div id="bsOverlay" style="display:none;position:fixed;inset:0;z-index:22;cursor:crosshair;"></div>
-  <div id="bsRect" style="display:none;position:fixed;z-index:23;border:2px dashed rgba(77,202,124,0.75);background:rgba(77,202,124,0.07);pointer-events:none;border-radius:3px;"></div>
+  <div id="bsRect" style="display:none;position:fixed;z-index:23;border:2px dashed rgba(77,202,124,0.75);background:rgba(77,202,124,0.07);pointer-events:none;border-radius:2px;"></div>
   <!-- Tile highlight canvas (drawn over game canvas) -->
   <canvas id="bsHighlightCanvas" style="position:fixed;inset:0;pointer-events:none;z-index:21;"></canvas>
   <!-- Bulk edit config panel -->

@@ -247,7 +247,7 @@ function _mmFoam(g, t) {
 }
 
 // Wooden pier on the right with the fisher sitting on the end of it.
-function _mmDock(g, t) {
+function _mmDockGeom() {
   // Further out on short screens, where the signs sit two wide and would
   // otherwise hide the bobber.
   const left = Math.round(MM.W * (window.innerHeight <= 520 ? 0.84 : 0.74));
@@ -255,7 +255,11 @@ function _mmDock(g, t) {
   // and the bobber are always in the sea, even when the foam rolls out.
   let shore = MM.H;
   for (let x = left - 35; x < MM.W; x++) shore = Math.min(shore, _mmShore(x));
-  const top = shore - 27;
+  return { left, top: shore - 27 };
+}
+
+function _mmDock(g, t) {
+  const { left, top } = _mmDockGeom();
   for (let x = left + 4; x < MM.W; x += 18) {
     _mmRect(g, '#4a2f1b', x, top + 4, 4, 18);
     _mmRect(g, '#6d472a', x, top + 4, 1, 18);
@@ -269,22 +273,14 @@ function _mmDock(g, t) {
     _mmRect(g, '#4a2f1b', x + 2, top + 2, 1, 1);
   }
 
-  // The fisher, in the same hat and vest as the in-game character
-  const px = left + 7, py = top + Math.round(Math.sin(t * 1.6) * 0.6);
-  _mmRect(g, '#3e4a28', px - 6, py + 1, 3, 9);
-  _mmRect(g, '#3e4a28', px - 1, py + 1, 3, 8);
-  _mmRect(g, '#1f1f14', px - 7, py + 9, 4, 2);
-  _mmRect(g, '#2a1808', px - 5, py - 12, 12, 14);
-  _mmRect(g, '#a8916a', px - 4, py - 11, 10, 12);
-  _mmRect(g, '#2a6a78', px - 4, py - 11, 3, 8);
-  _mmRect(g, '#f0c880', px - 7, py - 5, 4, 3);
-  _mmRect(g, '#f0d090', px - 3, py - 19, 8, 8);
-  _mmRect(g, '#1a1a2a', px - 2, py - 16, 2, 2);
-  _mmRect(g, '#8a7550', px - 5, py - 21, 12, 2);
-  _mmRect(g, '#a8916a', px - 3, py - 25, 8, 4);
-  _mmRect(g, '#6e5c3e', px - 3, py - 22, 8, 1);
+  // The fisher himself is a critter (see _mmCritters); the rod stays on the pier
+  const px = left + 7, py = top;
 
-  // Rod, line and bobber
+  // Rod, line and bobber: they go with him, and come back when he does
+  const rodA = MM.rodA == null ? 1 : MM.rodA;
+  if (rodA <= 0.02) return;
+  g.save();
+  g.globalAlpha = rodA;
   const tipX = px - 28, tipY = py - 22;
   for (let i = 0; i <= 22; i++) _mmRect(g, '#4b3320', px - 7 - i * 0.95, py - 4 - i * 0.82, 2, 1);
   const water = top + 14;
@@ -303,6 +299,7 @@ function _mmDock(g, t) {
     _mmRect(g, ring, tipX + r - 2, water + 1, 3, 1);
     _mmRect(g, ring, tipX - r / 2, water + 1 + Math.ceil(r / 4), r, 1);
   }
+  g.restore();
 }
 
 function _mmPalm(g, t) {
@@ -344,8 +341,15 @@ function _mmPalm(g, t) {
 function _mmBeachStuff(g, t) {
   const { W, H } = MM;
 
-  const cx = Math.round(W * 0.8), cy = Math.round(H * 0.9);
+  const { cx, cy } = _mmCastleBox();
+  const rise = MM.castle ? MM.castle.k : 1;
   _mmRect(g, 'rgba(120,90,50,0.3)', cx - 17, cy, 38, 3);
+  if (rise < 1) {   // crumbled: a low heap, then it builds itself back up
+    _mmBlob(g, '#d9b676', cx + 2, cy - 1, 20, 5);
+    _mmBlob(g, '#efd69c', cx - 3, cy - 3, 9, 2);
+  }
+  g.save();
+  g.beginPath(); g.rect(cx - 24, cy - 40 * rise, 56, 40 * rise + 1); g.clip();
   _mmRect(g, '#d9b676', cx - 12, cy - 9, 25, 9);
   for (const dx of [-17, 11]) {
     _mmRect(g, '#d9b676', cx + dx, cy - 15, 8, 15);
@@ -359,10 +363,164 @@ function _mmBeachStuff(g, t) {
   const flap = Math.round(Math.sin(t * 4));
   _mmRect(g, '#e8483a', cx + 1, cy - 30, 7, 3);
   _mmRect(g, '#e8483a', cx + 8, cy - 30 + flap, 2, 3);
+  g.restore();
 
   const tx = Math.round(W * 0.56), ty = Math.round(H * 0.93);
   for (let i = 0; i < 8; i++) {
     _mmRect(g, i % 2 ? '#fff0d4' : '#e8745a', tx - i, ty + i * 2 - 8, 40, 2);
+  }
+}
+
+// The fisher, in the same hat and vest as the in-game character. Drawn once
+// onto a small canvas so he can be picked up and thrown like the others.
+// Origin inside the sprite: px 10, py 26 (his feet end at py + 11).
+function _mmFisherSprite() {
+  if (MM.fisherCv) return MM.fisherCv;
+  const cv = MM.fisherCv = Object.assign(document.createElement('canvas'), { width: 20, height: 38 });
+  const g = cv.getContext('2d');
+  const px = 10, py = 26;
+  _mmRect(g, '#3e4a28', px - 6, py + 1, 3, 9);
+  _mmRect(g, '#3e4a28', px - 1, py + 1, 3, 8);
+  _mmRect(g, '#1f1f14', px - 7, py + 9, 4, 2);
+  _mmRect(g, '#2a1808', px - 5, py - 12, 12, 14);
+  _mmRect(g, '#a8916a', px - 4, py - 11, 10, 12);
+  _mmRect(g, '#2a6a78', px - 4, py - 11, 3, 8);
+  _mmRect(g, '#f0c880', px - 7, py - 5, 4, 3);
+  _mmRect(g, '#f0d090', px - 3, py - 19, 8, 8);
+  _mmRect(g, '#1a1a2a', px - 2, py - 16, 2, 2);
+  _mmRect(g, '#8a7550', px - 5, py - 21, 12, 2);
+  _mmRect(g, '#a8916a', px - 3, py - 25, 8, 4);
+  _mmRect(g, '#6e5c3e', px - 3, py - 22, 8, 1);
+  return cv;
+}
+
+// The sandcastle: click it and it crumbles, then builds itself back up.
+function _mmCastleBox() {
+  return { cx: Math.round(MM.W * 0.8), cy: Math.round(MM.H * 0.9) };
+}
+
+function _mmCastleHit(p) {
+  const { cx, cy } = _mmCastleBox();
+  return p.x > cx - 19 && p.x < cx + 23 && p.y > cy - 33 && p.y < cy + 3;
+}
+
+function _mmCastleCrumble() {
+  const c = MM.castle || (MM.castle = { k: 1, state: 'up', t: 0 });
+  if (c.state !== 'up') return;
+  c.state = 'down'; c.t = 0; c.k = 0.3;
+  const { cx, cy } = _mmCastleBox();
+  const sand = ['#d9b676', '#efd69c', '#c4a060'];
+  for (let i = 0; i < 40; i++) {
+    const a = -Math.PI * (0.1 + 0.8 * Math.random()), v = 30 + Math.random() * 110;
+    MM.drops.push({ x: cx - 14 + Math.random() * 30, y: cy - 8 - Math.random() * 22, vx: Math.cos(a) * v * 0.7, vy: Math.sin(a) * v * 0.6,
+      life: 0, max: 0.5 + Math.random() * 0.4, size: Math.random() < 0.4 ? 2 : 1, col: sand[i % 3] });
+  }
+  sfxCastleCrumble();
+}
+
+function _mmCastleStep(dt) {
+  const c = MM.castle;
+  if (!c || c.state === 'up') return;
+  c.t += dt;
+  if (c.state === 'down') {
+    if (c.t > 1.6) { c.state = 'building'; c.t = 0; sfxCastleRebuild(); }
+  } else {
+    // in blocky steps, like it is being patted into shape
+    c.k = Math.min(1, 0.3 + Math.floor(c.t / 1.3 * 7) / 7 * 0.7);
+    if (c.t >= 1.3) { c.state = 'up'; c.k = 1; }
+  }
+}
+
+// Ragdoll parts: each limb is drawn from its own joint and swings on its own.
+function _mmFisherParts() {
+  if (MM.fisherParts) return MM.fisherParts;
+  const mk = (w, h, draw) => { const cv = Object.assign(document.createElement('canvas'), { width: w, height: h }); draw(cv.getContext('2d')); return cv; };
+  return MM.fisherParts = {
+    torso: mk(14, 16, g => {
+      _mmRect(g, '#2a1808', 1, 1, 12, 14);
+      _mmRect(g, '#a8916a', 2, 2, 10, 12);
+      _mmRect(g, '#2a6a78', 2, 2, 3, 8);
+    }),
+    head: mk(14, 16, g => {
+      _mmRect(g, '#f0d090', 3, 7, 8, 8);
+      _mmRect(g, '#1a1a2a', 4, 10, 2, 2);
+      _mmRect(g, '#8a7550', 1, 5, 12, 2);
+      _mmRect(g, '#a8916a', 3, 1, 8, 4);
+      _mmRect(g, '#6e5c3e', 3, 4, 8, 1);
+    }),
+    leg: mk(6, 12, g => {
+      _mmRect(g, '#3e4a28', 1, 0, 3, 9);
+      _mmRect(g, '#1f1f14', 0, 9, 5, 2);
+    }),
+    arm: mk(3, 9, g => {
+      _mmRect(g, '#a8916a', 0, 0, 3, 7);
+      _mmRect(g, '#f0c880', 0, 7, 3, 2);
+    }),
+  };
+}
+
+// Joints are relative to his hip. s = -1 for limbs that hang, +1 for the head,
+// which stands up and is held there by a springy neck.
+const MM_LIMBS = [
+  { id: 'armB', jx: 5, jy: -11, L: 8, s: -1, k: 4, d: 1.2 },
+  { id: 'legB', jx: 0, jy: 0, L: 9, s: -1, k: 6, d: 1.5 },
+  { id: 'legA', jx: -5, jy: 0, L: 9, s: -1, k: 6, d: 1.5 },
+  { id: 'head', jx: 0, jy: -12, L: 7, s: 1, k: 110, d: 6 },
+  { id: 'armA', jx: -5, jy: -11, L: 8, s: -1, k: 4, d: 1.2 },
+];
+
+function _mmRagdoll(c, dt) {
+  const r = c.rag || (c.rag = { on: false });
+  if (c.state === 'idle') { r.on = false; return; }
+  const sx = c.x, sy = c.y - c.z;
+  if (!r.on) {
+    r.on = true; r.px = sx; r.py = sy; r.vx = r.vy = r.ax = r.ay = 0; r.w = 0;
+    r.l = {}; for (const l of MM_LIMBS) r.l[l.id] = { a: l.s > 0 ? c.angle : -c.angle, w: 0 };
+  }
+  dt = Math.min(Math.max(dt, 0.001), 0.05);
+  const vx = (sx - r.px) / dt, vy = (sy - r.py) / dt;
+  const clamp = (v, m) => Math.max(-m, Math.min(m, v));
+  r.ax += (clamp((vx - r.vx) / dt, 1800) - r.ax) * 0.5;
+  r.ay += (clamp((vy - r.vy) / dt, 1800) - r.ay) * 0.5;
+  r.vx = vx; r.vy = vy; r.px = sx; r.py = sy;
+
+  const ex = -r.ax, ey = MM_GRAVITY - r.ay;       // gravity minus the body's own acceleration
+  const n = Math.ceil(dt / 0.008), h = dt / n;
+  for (let i = 0; i < n; i++) {
+    let a = c.angle;
+    if (c.state === 'flying') {
+      a += c.spin * h; r.w = c.spin;
+    } else {
+      a = ((a + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI;
+      const acc = c.state === 'held' ? (Math.sin(a) * ey + Math.cos(a) * ex) / 12 - 90 * a - 6 * r.w : -80 * a - 12 * r.w;
+      r.w += acc * h; a += r.w * h;
+    }
+    c.angle = a;
+    for (const l of MM_LIMBS) {
+      const q = r.l[l.id];
+      const sn = Math.sin(q.a), cs = Math.cos(q.a);
+      const ux = sn, uy = -l.s * cs;
+      const rest = l.s > 0 ? a : -a;
+      let acc = l.s * (ux * ey - uy * ex) / l.L - l.k * (q.a - rest) - l.d * q.w;
+      q.w += acc * h; q.a += q.w * h;
+      const lim = l.id === 'head' ? 0.9 : 2.4;
+      if (q.a - rest > lim) { q.a = rest + lim; q.w = Math.min(q.w, 0); }
+      if (q.a - rest < -lim) { q.a = rest - lim; q.w = Math.max(q.w, 0); }
+    }
+  }
+}
+
+function _mmDrawFisherRagdoll(g, c, x, y) {
+  const P = _mmFisherParts(), r = c.rag, a = c.angle, ca = Math.cos(a), sa = Math.sin(a);
+  g.translate(x, y + 8);                            // the hip
+  for (const l of MM_LIMBS) {
+    const q = r.l[l.id];
+    g.save();
+    g.translate(l.jx * ca - l.jy * sa, l.jx * sa + l.jy * ca);
+    if (l.id === 'head') { g.rotate(q.a); g.drawImage(P.head, -7, -15); }
+    else { g.rotate(-q.a); const img = l.id.startsWith('leg') ? P.leg : P.arm; g.drawImage(img, l.id.startsWith('leg') ? -2 : -1, 0); }
+    g.restore();
+    if (l.id === 'legA') { g.save(); g.rotate(a); g.drawImage(P.torso, -7, -14); g.restore(); }
   }
 }
 
@@ -376,8 +534,8 @@ const MM_GRAVITY = 520;
 const MM_MAX_FLING = 330;
 
 function _mmResetCritters() {
-  MM.critters = ['frog', 'crab'].map(kind => ({
-    kind, state: 'idle', x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0,
+  MM.critters = ['frog', 'crab', 'fisher'].map(kind => ({
+    kind, off: kind === 'fisher' ? 18 : 6, r: kind === 'fisher' ? 20 : MM_GRAB_R, state: 'idle', x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0,
     angle: 0, spin: 0, timer: 0, bounces: 0, face: 0, moving: false, ripple: 0,
     hopping: false, hopT: 0, hx: 0, hy: 0, hdx: 0, hdy: 0,
   }));
@@ -386,6 +544,7 @@ function _mmResetCritters() {
 }
 
 function _mmHome(c, t) {
+  if (c.kind === 'fisher') { const d = _mmDockGeom(); return { x: d.left + 7, y: d.top + 11 }; }
   if (c.kind === 'frog') return { x: Math.round(MM.W * 0.2), y: Math.round(MM.H * 0.9) + 14 };
   // The crab scuttles back and forth, pausing at each end, clear of the signs
   const swing = Math.max(-1, Math.min(1, Math.sin(t * 0.35) * 1.4));
@@ -413,7 +572,7 @@ function _mmLand(c) {
   if (_mmInWater(c)) {
     c.state = 'floating'; c.timer = 0; c.ripple = 0;
     c.vx = c.vy = c.vz = 0;
-    c.angle = c.kind === 'crab' ? Math.PI : 0;   // belly up
+    if (c.kind !== 'fisher') c.angle = c.kind === 'crab' ? Math.PI : 0;   // crab belly up, the others bob head and shoulders
     _mmSplash(c.x, c.y);
     sfxSplash();
     return;
@@ -423,7 +582,8 @@ function _mmLand(c) {
     c.vz = -c.vz * 0.4; c.vx *= 0.55; c.vy *= 0.55; c.bounces++; c.z = 0.01;
     return;
   }
-  c.state = 'sitting'; c.timer = 0; c.angle = 0;
+  c.state = 'sitting'; c.timer = 0;
+  if (c.kind !== 'fisher') c.angle = 0;
   c.vx = c.vy = c.vz = 0;
 }
 
@@ -457,7 +617,7 @@ function _mmUpdateCritter(c, t, dt) {
       const dx = home.x - c.x, dy = home.y - c.y, d = Math.hypot(dx, dy);
       if (d < 2 && !c.hopping) { c.state = 'idle'; break; }
       // Frogs hop; a crab hops too while it is still in the water, then scuttles
-      if (c.hopping || c.kind === 'frog' || _mmInWater(c)) {
+      if (c.hopping || c.kind !== 'crab' || _mmInWater(c)) {
         c.hopT += dt;
         if (!c.hopping) {
           if (c.hopT > 0.18) {
@@ -479,6 +639,7 @@ function _mmUpdateCritter(c, t, dt) {
       break;
     }
   }
+  if (c.kind === 'fisher') _mmRagdoll(c, dt);
 }
 
 function _mmCrabSprite(step, wave) {
@@ -506,16 +667,18 @@ function _mmDrawCritter(g, c, t) {
 
   if (floating) {
     _mmRect(g, 'rgba(234,250,245,0.7)', gx - 8, gy - 1, 16, 1);
+  } else if (c.kind === 'fisher' && c.state === 'idle') {
+    // sitting on the pier: no shadow
   } else {
     const k = Math.max(0.35, 1 - c.z / 40);
-    _mmBlob(g, `rgba(120,90,50,${(0.3 * k).toFixed(2)})`, gx, gy, Math.round((c.kind === 'frog' ? 9 : 6) * k), c.kind === 'frog' ? 2 : 1);
+    _mmBlob(g, `rgba(120,90,50,${(0.3 * k).toFixed(2)})`, gx, gy, Math.round((c.kind === 'crab' ? 6 : 9) * k), c.kind === 'crab' ? 1 : 2);
   }
 
   g.save();
   if (floating) {                       // only the part above the waterline shows
     g.beginPath(); g.rect(gx - 24, gy - 44, 48, 43); g.clip();
   }
-  const sink = floating ? 3 + Math.round(Math.sin(t * 5)) : 0;
+  const sink = floating ? (c.kind === 'fisher' ? 13 : 3) + Math.round(Math.sin(t * 5)) : 0;
   if (c.kind === 'frog') {
     const img = IMAGES.frog_green;
     if (img) {
@@ -530,6 +693,13 @@ function _mmDrawCritter(g, c, t) {
       }
       if (c.state === 'flying') row = _mmFaceRow(c.vx, c.vy - c.vz);
       g.drawImage(img, col * 32, row * 32, 32, 32, gx - 16, gy - 30 - z + sink, 32, 32);
+    }
+  } else if (c.kind === 'fisher') {
+    if (c.state === 'idle' || !c.rag || !c.rag.on) {
+      g.translate(gx, gy - c.off - z + sink + Math.round(Math.sin(t * 1.6) * 0.6));
+      g.drawImage(_mmFisherSprite(), -10, -19);
+    } else {
+      _mmDrawFisherRagdoll(g, c, gx, gy - c.off - z + sink);
     }
   } else {
     const wave = air ? Math.floor(t * 12) % 2 : (c.moving ? 0 : Math.floor(t * 3) % 2);
@@ -564,11 +734,15 @@ function _mmCritters(g, t, dt) {
   for (let i = MM.drops.length - 1; i >= 0; i--) {
     const d = MM.drops[i];
     d.life += dt; d.x += d.vx * dt; d.y += d.vy * dt; d.vy += 300 * dt;
-    if (d.life > 0.55) { MM.drops.splice(i, 1); continue; }
-    _mmRect(g, '#eafaf5', d.x, d.y, 1, 2);
+    if (d.life > (d.max || 0.55)) { MM.drops.splice(i, 1); continue; }
+    if (d.col) _mmRect(g, d.col, d.x, d.y, d.size, d.size);
+    else _mmRect(g, '#eafaf5', d.x, d.y, 1, 2);
   }
-  MM.busy = MM.rings.length > 0 || MM.drops.length > 0
-    || MM.critters.some(c => c.state === 'held' || c.state === 'flying' || c.state === 'returning');
+  _mmCastleStep(dt);
+  const fisher = MM.critters.find(c => c.kind === 'fisher');
+  MM.rodA = fisher.state === 'idle' ? Math.min(1, (MM.rodA == null ? 1 : MM.rodA) + dt * 2.5) : 0;
+  MM.busy = MM.rings.length > 0 || MM.drops.length > 0 || (MM.castle && MM.castle.state !== 'up')
+    || MM.critters.some(c => c.state === 'held' || c.state === 'flying' || c.state === 'returning') || MM.rodA < 1;
 }
 
 // Pointer handling: grab on press, throw on release
@@ -578,12 +752,12 @@ function _mmWireCritters(root) {
     const r = MM.canvas.getBoundingClientRect();
     return { x: (e.clientX - r.left) * MM.W / r.width, y: (e.clientY - r.top) * MM.H / r.height };
   };
-  const centre = c => ({ x: c.x, y: c.y - 6 - c.z });
+  const centre = c => ({ x: c.x, y: c.y - c.off - c.z });
   const pick = p => {
-    let best = null, nearest = MM_GRAB_R;
+    let best = null, nearest = Infinity;
     for (const c of MM.critters || []) {
       const m = centre(c), d = Math.hypot(p.x - m.x, p.y - m.y);
-      if (d < nearest) { nearest = d; best = c; }
+      if (d < c.r && d < nearest) { nearest = d; best = c; }
     }
     return best;
   };
@@ -591,8 +765,8 @@ function _mmWireCritters(root) {
   const carry = (h, p) => {
     const c = h.c, cx = p.x + h.dx, cy = p.y + h.dy;
     c.x = Math.max(4, Math.min(MM.W - 4, cx));
-    c.y = Math.max(MM.horizon + 4, Math.min(MM.H - 3, cy + 18));
-    c.z = Math.max(0, c.y - 6 - cy);
+    c.y = Math.max(MM.horizon + 4, Math.min(MM.H - 3, cy + c.off + 12));
+    c.z = Math.max(0, c.y - c.off - cy);
     h.samples.push({ t: performance.now(), x: c.x, y: cy });
     while (h.samples.length > 2 && h.samples[0].t < performance.now() - 110) h.samples.shift();
   };
@@ -606,21 +780,27 @@ function _mmWireCritters(root) {
     let vx = 0, vy = 0;
     if (span > 0.015 && performance.now() - b.t < 80) { vx = (b.x - a.x) / span; vy = (b.y - a.y) / span; }
     const speed = Math.hypot(vx, vy), cap = Math.min(1, MM_MAX_FLING / Math.max(speed, 1));
-    c.vx = vx * 0.55 * cap; c.vy = vy * 0.55 * cap;
+    const weight = c.kind === 'fisher' ? 0.65 : 1;   // a grown man does not fly as far
+    c.vx = vx * 0.55 * cap * weight; c.vy = vy * 0.55 * cap * weight;
     c.vz = speed > 40 ? 70 + Math.min(speed, 600) * 0.12 : 0;
-    c.spin = c.kind === 'crab' ? (vx >= 0 ? 1 : -1) * Math.min(14, speed * 0.03) : 0;
-    c.angle = 0; c.bounces = 0; c.state = 'flying';
+    if (c.kind === 'fisher') c.spin = Math.max(-7, Math.min(7, (c.rag ? c.rag.w : 0) + (vx >= 0 ? 1 : -1) * Math.min(4, speed * 0.01)));
+    else c.spin = c.kind === 'crab' ? (vx >= 0 ? 1 : -1) * Math.min(14, speed * 0.03) : 0;
+    if (c.kind !== 'fisher') c.angle = 0;
+    c.bounces = 0; c.state = 'flying';
     if (speed > 150) sfxCritterFling();
   };
 
   root.addEventListener('pointerdown', e => {
     if (!MM.open || e.button !== 0 || e.target.closest('.mm-plank, button, a')) return;
     const p = point(e), c = pick(p);
-    if (!c) return;
+    if (!c) {
+      if (_mmCastleHit(p)) { e.preventDefault(); audioUnlock(); _mmCastleCrumble(); }
+      return;
+    }
     e.preventDefault();
     root.setPointerCapture(e.pointerId);
     audioUnlock();
-    sfxCritterGrab(c.kind === 'frog');
+    sfxCritterGrab(c.kind);
     const m = centre(c);
     c.state = 'held'; c.hopping = false; c.angle = 0;
     MM.held = { c, id: e.pointerId, dx: m.x - p.x, dy: m.y - p.y, samples: [] };
@@ -631,7 +811,13 @@ function _mmWireCritters(root) {
     const h = MM.held;
     if (h) { if (e.pointerId === h.id) carry(h, point(e)); return; }
     if (MM.open && e.pointerType === 'mouse') {
-      root.style.cursor = !e.target.closest('.mm-plank, button, a') && pick(point(e)) ? 'grab' : '';
+      let cur = '';
+      if (!e.target.closest('.mm-plank, button, a')) {
+        const p = point(e);
+        if (pick(p)) cur = 'grab';
+        else if (_mmCastleHit(p) && (!MM.castle || MM.castle.state === 'up')) cur = 'pointer';
+      }
+      root.style.cursor = cur;
     }
   });
   root.addEventListener('pointerup', release);
@@ -977,14 +1163,87 @@ function showMainMenu(onPlay, midGame = false) {
 function closeMainMenu() {
   if (!MM.open) return;
   MM.open = false;
-  if (!MM.loading) sfxMenuClose();         // leaving the loading screen is silent
+  const wasLoading = MM.loading;
+  if (!wasLoading) sfxMenuClose();         // leaving the loading screen is silent
   MM.loading = false;
   cancelAnimationFrame(MM.raf);
   _mmClosePanels();
   document.body.classList.remove('menu-open');
   const root = document.getElementById('mainMenu');
+  // Going from the title into the game, the beach breaks up into pixels that
+  // shrink away. Anywhere else (Esc back to the game, reduced motion) it just fades.
+  if (!MM.midGame && !wasLoading && _mmPixelReveal()) {
+    root.classList.add('hidden');
+    return;
+  }
   root.classList.add('leaving');
   MM.hideTimer = setTimeout(() => root.classList.add('hidden'), 500);
+}
+
+// The last frame of the beach is laid over the game in chunky blocks, which
+// shrink away from the middle outwards (with some noise) to show the game.
+function _mmPixelReveal() {
+  if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return false;
+  if (!MM.canvas || !MM.W) return false;
+  document.getElementById('mmReveal')?.remove();
+  const vw = window.innerWidth, vh = window.innerHeight;
+  const rect = MM.canvas.getBoundingClientRect();
+  const scale = Math.max(1, Math.round(rect.width / MM.W));
+  const cell = scale * 4;
+  const cols = Math.ceil(vw / cell), rows = Math.ceil(vh / cell);
+
+  const cv = document.createElement('canvas');
+  cv.id = 'mmReveal';
+  cv.width = vw; cv.height = vh;
+  cv.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;z-index:99;pointer-events:none;image-rendering:pixelated';
+  const g = cv.getContext('2d');
+  g.imageSmoothingEnabled = false;
+  g.drawImage(MM.canvas, rect.left, rect.top, rect.width, rect.height);
+  const snap = Object.assign(document.createElement('canvas'), { width: vw, height: vh });
+  snap.getContext('2d').drawImage(cv, 0, 0);
+  document.body.appendChild(cv);
+
+  // When each block starts to shrink (0..1): near the middle first
+  const start = new Float32Array(cols * rows), done = new Uint8Array(cols * rows);
+  let max = 0;
+  for (let j = 0; j < rows; j++) {
+    for (let i = 0; i < cols; i++) {
+      const d = Math.hypot((i + 0.5 - cols / 2) / cols, (j + 0.5 - rows / 2) / rows * (rows / cols));
+      const v = d + Math.random() * 0.12;
+      start[j * cols + i] = v; if (v > max) max = v;
+    }
+  }
+  for (let k = 0; k < start.length; k++) start[k] = start[k] / max * 0.78;
+
+  sfxPixelReveal();
+  const SPAN = 0.22, TOTAL = 1100;
+  let last = null, elapsed = 0;            // counted frame by frame, so a stall while the game starts up does not eat the effect
+  const finish = () => { cv.remove(); };
+  const step = now => {
+    if (!cv.isConnected) return;
+    elapsed += last === null ? 0 : Math.min(now - last, 50);
+    last = now;
+    const p = Math.min(1, elapsed / TOTAL);
+    for (let j = 0; j < rows; j++) {
+      for (let i = 0; i < cols; i++) {
+        const k = j * cols + i;
+        if (done[k]) continue;
+        const a = (p - start[k]) / SPAN;
+        if (a < 0) continue;
+        const x = i * cell, y = j * cell;
+        g.clearRect(x, y, cell, cell);
+        if (a >= 1) { done[k] = 1; continue; }
+        const size = Math.ceil(cell * (1 - Math.floor(a * 4) / 4));   // 4 chunky steps
+        const o = Math.floor((cell - size) / 2);
+        g.drawImage(snap, x + o, y + o, size, size, x + o, y + o, size, size);
+      }
+    }
+    if (p >= 1) finish(); else requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+  setTimeout(finish, TOTAL + 4000);        // in case frames stop (background tab)
+  window.addEventListener('resize', finish, { once: true });
+  return true;
 }
 
 // ─── Loading ─────────────────────────────────────────────────────────────────

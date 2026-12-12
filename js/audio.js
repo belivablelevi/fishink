@@ -420,8 +420,9 @@ function sfxMenuHover() {
 }
 
 // Beach critters on the title screen
-function sfxCritterGrab(isFrog) {
-  playTone({ freq: isFrog ? 620 : 880, slideTo: isFrog ? 940 : 1180, dur: 0.07, type: 'square', vol: 0.07 });
+function sfxCritterGrab(kind) {
+  const [from, to] = kind === 'frog' ? [620, 940] : kind === 'fisher' ? [260, 400] : [880, 1180];
+  playTone({ freq: from, slideTo: to, dur: 0.07, type: 'square', vol: 0.07 });
 }
 function sfxCritterFling() {
   playNoise({ dur: 0.25, vol: 0.22, from: 500, to: 2400 });
@@ -433,4 +434,19 @@ function sfxCritterLand() {
 function sfxSplash() {
   playNoise({ dur: 0.38, vol: 0.4, from: 3200, to: 380 });
   playTone({ freq: 320, slideTo: 110, dur: 0.14, type: 'sine', vol: 0.16 });
+}
+
+// Sandcastle on the title screen
+function sfxCastleCrumble() {
+  playNoise({ dur: 0.5, vol: 0.3, from: 1400, to: 250 });
+  playTone({ freq: 140, slideTo: 60, dur: 0.2, type: 'triangle', vol: 0.18 });
+}
+function sfxCastleRebuild() {
+  [0, 1, 2, 3].forEach(i => playTone({ freq: 330 + i * 70, dur: 0.08, type: 'square', vol: 0.05, delay: i * 0.28 }));
+}
+
+// Title screen to game: the beach breaks up into pixels
+function sfxPixelReveal() {
+  playNoise({ dur: 0.9, vol: 0.12, from: 900, to: 5200 });
+  [0, 1, 2, 3, 4, 5].forEach(i => playTone({ freq: 392 * Math.pow(1.26, i), dur: 0.07, type: 'square', vol: 0.045, delay: i * 0.12 }));
 }

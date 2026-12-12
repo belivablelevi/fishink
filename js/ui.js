@@ -63,6 +63,7 @@ const BLOCK_QUICK_STAT = {
   [B_FISHER]:         () => `Catches every ${FISHER_INTERVAL.toFixed(1)}s`,
   [B_DRONE_FISHER]:   () => `${DRONE_BATCH} fish/trip, lower quality`,
   [B_BELT]:           () => `${BELT_SPEED.toFixed(1)} tiles/s`,
+  [B_BELT2]:          () => `2 fish per tile`,
   [B_SPLITTER]:       () => `${BELT_SPEED.toFixed(1)} tiles/s`,
   [B_SMART_ROUTER]:   () => `${BELT_SPEED.toFixed(1)} tiles/s`,
   [B_CRATE]:          () => `Holds ${CRATE_CAPACITY}`,
@@ -519,10 +520,9 @@ function renderBuildPanel() {
   buildPanelEl.innerHTML = '';
   _buildCards = null; // node cache is stale the moment the DOM rebuilds
 
-  const hint = document.createElement('div');
-  hint.className = 'panel-hint';
-  hint.textContent = 'Q/E to cycle  |  R to rotate belts  |  Left-click place  |  Right-click remove  |  X for multi mode';
-  buildPanelEl.appendChild(hint);
+  const toolbar = document.createElement('div');
+  toolbar.className = 'build-toolbar';
+  buildPanelEl.appendChild(toolbar);
 
   const nav = document.createElement('div');
   nav.className = 'cat-nav';
@@ -538,7 +538,12 @@ function renderBuildPanel() {
     });
     nav.appendChild(navBtn);
   }
-  buildPanelEl.appendChild(nav);
+  toolbar.appendChild(nav);
+
+  const hint = document.createElement('div');
+  hint.className = 'panel-hint';
+  hint.textContent = 'Q/E cycle  ·  R rotate  ·  Left-click place  ·  Right-click remove  ·  X multi mode';
+  toolbar.appendChild(hint);
 
   const grid = document.createElement('div');
   grid.className = 'item-grid';
@@ -551,7 +556,7 @@ function renderBuildPanel() {
     divider.className = 'cat-divider';
     divider.dataset.cat = cat.id;
     divider.style.setProperty('--cat-color', cat.color);
-    divider.innerHTML = `${cat.label}`;
+    divider.innerHTML = `${cat.label} <span class="cat-count">${ids.length}</span>`;
     grid.appendChild(divider);
 
     const row = document.createElement('div');
@@ -1276,7 +1281,7 @@ function openFrogPopup(uid) {
   const sy = rect.top  + (s.wy - cam.y) * ZOOM;
 
   const el = document.createElement('div');
-  el.style.cssText = 'position:fixed;z-index:900;background:rgba(12,22,20,0.95);border:1px solid rgba(255,255,255,0.15);border-radius:8px;padding:10px 14px;min-width:130px;pointer-events:all;';
+  el.style.cssText = 'position:fixed;z-index:900;background:rgba(12,22,20,0.95);border:1px solid rgba(255,255,255,0.15);border-radius:3px;padding:10px 14px;min-width:130px;pointer-events:all;';
   el.style.left = Math.min(sx, window.innerWidth - 160) + 'px';
   el.style.top  = Math.max(10, sy - 90) + 'px';
 
@@ -2069,7 +2074,7 @@ function _buildPetCarousel(slides) {
     dotsRow.style.cssText = 'display:flex;justify-content:center;gap:5px;padding-top:7px;';
     dotEls = slides.map((_, i) => {
       const d = document.createElement('div');
-      d.style.cssText = 'width:5px;height:5px;border-radius:50%;background:#fff;cursor:pointer;transition:opacity 0.12s;';
+      d.style.cssText = 'width:5px;height:5px;border-radius:0;background:#fff;cursor:pointer;transition:opacity 0.12s;';
       d.addEventListener('click', () => go(i));
       dotsRow.appendChild(d);
       return d;

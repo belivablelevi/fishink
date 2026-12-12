@@ -275,7 +275,9 @@ function simUpdateWorkers(dt) {
           _workerWalkCache.delete(w.uid); // start wandering from dock
         }
       } else {
-        const speed = WORKER_SPEED * dt;
+        // On foot over land, rowing only once they are out on the water
+        const onLand = _isLand(tileAt(Math.floor(w.wx / TILE_SIZE), Math.floor(w.wy / TILE_SIZE)));
+        const speed = (onLand ? WORKER_WALK_SPEED * 1.6 : WORKER_SPEED) * dt;
         w.wx += (dx / dist) * Math.min(speed, dist);
         w.wy += (dy / dist) * Math.min(speed, dist);
       }
@@ -482,6 +484,7 @@ function updateBeltFish(dt) {
   for (const key of blockIndex.transports) {
     const c = key & REG_MASK, r = key >> REG_SHIFT;
     const st = cellState[r][c];
+    if (!st.item && st.item2) { st.item = st.item2; st.item2 = null; }
     if (!st.item) continue;
     const { nc, nr } = nextCellFor(c, r, blocks[r][c], st, st.item);
     const packed = (key << 16) | ((nr + 1) << 8) | (nc + 1);
@@ -567,6 +570,34 @@ function stepBeltCell(packed, dt) {
     transferItem(c, r, st, nc, nr, nb);
     if (id === B_SPLITTER && !st.item) st.altOut = !st.altOut;
   }
+  if (id === B_BELT2) stepSecondFish(st, dt);
+}
+
+// Express Belt: the second fish rides this far behind the first
+const EXPRESS_GAP = 0.5;
+
+// Room for one more fish on a belt tile. Plain belts hold one; Express Belts
+// take a second as soon as the first has moved half a tile along.
+function transportHasRoom(nc, nr, nb) {
+  const s = stateAt(nc, nr);
+  if (!s.item) return true;
+  return nb === B_BELT2 && !s.item2 && (s.item.progress || 0) >= EXPRESS_GAP;
+}
+
+function putOnTransport(nst, fish) {
+  if (!nst.item) nst.item = fish; else nst.item2 = fish;
+}
+
+// Moves the fish riding behind the front one, and promotes it when the front leaves
+function stepSecondFish(st, dt) {
+  if (!st.item) {
+    if (st.item2) { st.item = st.item2; st.item2 = null; }
+    return;
+  }
+  const f2 = st.item2;
+  if (!f2) return;
+  if (f2.progress === undefined) f2.progress = 0;
+  f2.progress = Math.max(0, Math.min(f2.progress + dt * effectiveBeltSpeed(), (st.item.progress || 0) - EXPRESS_GAP));
 }
 
 function cellAcceptsItem(nc, nr, nb) {
@@ -576,7 +607,7 @@ function cellAcceptsItem(nc, nr, nb) {
   if (nb === B_SELLER)         return true;
   if (nb === B_DRONE_DELIVERY) return true;
   if (nb === B_CRATE)          return stateAt(nc, nr).carrying.length < CRATE_CAPACITY;
-  if (IS_TRANSPORT(nb))        return !stateAt(nc, nr).item;
+  if (IS_TRANSPORT(nb))        return transportHasRoom(nc, nr, nb);
   if (IS_MACHINE(nb))          { const s = stateAt(nc, nr); return !s.inputItem && !s.processing && !s.item; }
   if (IS_PACKER(nb))           { const s = stateAt(nc, nr); return s.carrying.length < s.packTarget && !s.processing && !s.item; }
   return false;
@@ -605,8 +636,8 @@ function transferItem(c, r, st, nc, nr, nb) {
   }
   if (IS_TRANSPORT(nb)) {
     const nst = stateAt(nc, nr);
-    if (!nst.item) {
-      nst.item = st.item;
+    if (transportHasRoom(nc, nr, nb)) {
+      putOnTransport(nst, st.item);
       st.item = null;
       nst.inDir = BELT_DIRS.findIndex(d => d.dx === nc - c && d.dy === nr - r);
     }
@@ -763,7 +794,7 @@ function tickMachineOutput() {
       if (isSell) { if (IS_CRATE(id)) st.carrying.shift(); else st.item = null; }
       if (IS_TRANSPORT(nb)) {
         const nst = stateAt(nc, nr);
-        if (!nst.item && transportLeadsAwayFrom(nc, nr, c, r)) { nst.item = outItem; pushed = true; }
+        if (transportHasRoom(nc, nr, nb) && transportLeadsAwayFrom(nc, nr, c, r)) { outItem.progress = 0; putOnTransport(nst, outItem); pushed = true; }
       } else if (nb === B_SELLER) { sellFish(outItem, nc, nr); pushed = true; }
       else if (nb === B_DRONE_DELIVERY) { droneSellFish(outItem, nc, nr); pushed = true; }
       else if (nb === B_CRATE) {
@@ -789,11 +820,11 @@ function tryFisherProduce(c, r) {
     const nb = blockAt(nc, nr);
     if (IS_TRANSPORT(nb)) {
       const nst = stateAt(nc, nr);
-      if (!nst.item) {
+      if (transportHasRoom(nc, nr, nb)) {
         const fish = randomFish(luck, { c, r });
         if (fish.category === 'Rare' || fish.category === 'Epic' || fish.category === 'Legendary') game.rareCatches++;
         fish.progress = 0;
-        nst.item = fish;
+        putOnTransport(nst, fish);
         fisherTimers[`${c},${r}`] = interval;
         return;
       }
@@ -895,10 +926,10 @@ function tickDroneFisher(c, r, dt) {
       const nb = blockAt(nc, nr);
       if (IS_TRANSPORT(nb)) {
         const nst = stateAt(nc, nr);
-        if (!nst.item) {
+        if (transportHasRoom(nc, nr, nb)) {
           const fish = st.carrying.shift();
           fish.progress = 0;
-          nst.item = fish;
+          putOnTransport(nst, fish);
           stateAt(c, r).flashAnim = game.time + 0.3;
           return;
         }
@@ -1008,10 +1039,10 @@ function dropHeldFishOnBelt(c, r) {
   const b = blockAt(c, r);
   if (!IS_TRANSPORT(b)) return false;
   const st = stateAt(c, r);
-  if (st.item) return false;
+  if (!transportHasRoom(c, r, b)) return false;
   const fish = heldFish.shift();
   fish.progress = 0;
-  st.item = fish;
+  putOnTransport(st, fish);
   sfxDrop();
   sfxCoin(1, true);
   tutorialNotify('drop');

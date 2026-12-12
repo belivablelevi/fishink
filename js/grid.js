@@ -39,6 +39,7 @@ const B_SMART_ROUTER    = 16; // belt variant: auto-picks the least-jammed of up
 const B_TELEPORTER       = 17; // belt sink/source pair: instantly relays a fish to a linked Teleporter elsewhere on the map
 const B_POND             = 18; // decorative habitat: assign Axolotl pets, they swim inside
 const B_FISH_DEPOT       = 19; // auto-placed on worker island; fish drop here, belt out via adjacent belt
+const B_BELT2            = 20; // Express Belt (bought with a prestige upgrade): carries two fish per tile and takes two in at once
 
 const BLOCK_NAMES = ['', 'Fisher', 'Belt',
                      'Washer', 'Smoker', 'Icer', 'Stamper', 'Seller', 'Concrete',
@@ -55,6 +56,12 @@ const BLOCK_CATS = ['', 'fishing', 'floor',
                     'sales', 'floor', 'fishing', 'sales',
                     'floor', 'floor', 'floor', 'sales',
                     'sales', 'floor', 'floor', 'pets'];
+
+// The depot (19) is never built by hand; Express Belt is 20.
+BLOCK_NAMES[20] = 'Express Belt';
+BLOCK_COSTS[19] = 0;
+BLOCK_COSTS[20] = 2500;
+BLOCK_CATS[20] = 'floor';
 
 const BLOCK_DESCS = [
   "",
@@ -74,12 +81,14 @@ const BLOCK_DESCS = [
   "Instantly sells any fish that arrives for a small flat fee, regardless of rarity. Never jams. Use it to handle overflow or discard fish that would clog your line. Press E to pick which rarities it accepts.",
   "Collects individual fish and bundles them into a single high-value crate worth more than selling them separately. Press E to set how many fish per box. Place before a Seller at the end of a line.",
   "Reads how backed-up each connected belt is and automatically sends fish toward the least-jammed exit. Prevents one line from starving while another overflows. The blue circle marks the input side.",
-  "Instantly moves fish to a linked Teleporter anywhere on the map. Press E near one to link it to another. Fish enter the first and exit the second in its facing direction. Bypasses long belt runs entirely.",
+  "Instantly moves fish to a linked Teleporter anywhere on the map. Press E near one to link it to another. Fish enter the first and exit the second in its facing direction. Bypasses long belt runs entirely. Unlocks once 25 fish are in your Fish Index.",
   "A home for your Axolotl pets. Place it anywhere and assign up to 3 axolotls from your Pets collection. They swim around inside. Press E to manage which pets live here.",
 ];
+BLOCK_DESCS[19] = '';
+BLOCK_DESCS[20] = "A belt tier from the Prestige shop. Each tile holds two fish at once and takes two in at a time, so a line moves twice the fish at the same speed. Very expensive to lay. Press R to rotate before placing.";
 
 const IS_MACHINE    = id => id >= B_WASHER && id <= B_STAMPER;
-const IS_BELT       = id => id === B_BELT;
+const IS_BELT       = id => id === B_BELT || id === B_BELT2;
 const IS_TRANSPORT  = id => IS_BELT(id) || id === B_SPLITTER || id === B_SORTER || id === B_RECYCLER || id === B_SMART_ROUTER || id === B_TELEPORTER;
 const IS_CRATE       = id => id === B_CRATE || id === B_FISH_DEPOT;
 const IS_PACKER      = id => id === B_PACKER;
@@ -95,13 +104,16 @@ const IS_UPGRADABLE = id => IS_MACHINE(id) || id === B_FISHER || id === B_DRONE_
 const BLOCK_UNLOCK_REQ = [];
 BLOCK_UNLOCK_REQ[B_STAMPER]        = { type: 'lifetimeEarned', amount: 5000,  label: '$5,000 lifetime earnings' };
 BLOCK_UNLOCK_REQ[B_DRONE_DELIVERY] = { type: 'fishSold',       amount: 300,   label: '300 fish sold' };
-BLOCK_UNLOCK_REQ[B_TELEPORTER]     = { type: 'lifetimeEarned', amount: 15000, label: '$15,000 lifetime earnings' };
+BLOCK_UNLOCK_REQ[B_BELT2]          = { type: 'prestige',       amount: 1,     label: 'Prestige shop: Express Belts' };
+BLOCK_UNLOCK_REQ[B_TELEPORTER]     = { type: 'fishIndexed',    amount: 25,    label: '25 fish in the Fish Index' };
 
 function isBlockUnlocked(id) {
   const req = BLOCK_UNLOCK_REQ[id];
   if (!req) return true;
   if (req.type === 'lifetimeEarned') return game.lifetimeEarned >= req.amount;
   if (req.type === 'fishSold')       return game.fishSold >= req.amount;
+  if (req.type === 'fishIndexed')    return game.fishIndex.size >= req.amount;
+  if (req.type === 'prestige')       return prestigeLevels.expressBelts >= req.amount;
   return true;
 }
 
@@ -549,6 +561,7 @@ function ensureWorkerIslandDepot() {
 function makeCellState() {
   return {
     item: null,
+    item2: null,           // B_BELT2 only - the fish riding behind st.item
     inputItem: null,
     timer: 0,
     processing: false,

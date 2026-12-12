@@ -416,7 +416,7 @@ function drawLabelChip(ctx, cx, cy, text) {
   ctx.strokeStyle = '#f0d060';
   ctx.lineWidth = 1.8;
   ctx.beginPath();
-  ctx.roundRect(cx - w / 2, cy - 12, w, 24, 8);
+  ctx.roundRect(cx - w / 2, cy - 12, w, 24, 3);
   ctx.fill();
   ctx.stroke();
   ctx.lineJoin = 'round';
@@ -844,7 +844,9 @@ function drawBlock(ctx, id, sx, sy, c, r, forceDir) {
   const st = stateAt(c, r);
 
   if (IS_BELT(id)) {
-    drawBelt(ctx, BELT_DIRS[forceDir != null ? forceDir : (st && st.dir) || 0], sx, sy, S);
+    const beltDir = BELT_DIRS[forceDir != null ? forceDir : (st && st.dir) || 0];
+    drawBelt(ctx, beltDir, sx, sy, S);
+    if (id === B_BELT2) drawExpressTrim(ctx, beltDir, sx, sy, S);
 
   } else if (id === B_SPLITTER) {
     const dirIdx = forceDir != null ? forceDir : (st && st.dir) || 0;
@@ -862,52 +864,9 @@ function drawBlock(ctx, id, sx, sy, c, r, forceDir) {
   } else if (id === B_POND) {
     drawPond(ctx, sx, sy, S, c, r);
 
-  } else if (id === B_FISH_DEPOT) {
-    const carry = st ? st.carrying : [];
-    const fillFrac = Math.min(carry.length / DEPOT_CAPACITY, 1);
-    // Crate sprite (same asset as B_CRATE)
-    if (IMAGES.crate) {
-      ctx.drawImage(IMAGES.crate, sx + 1, sy + 1, S - 2, S - 2);
-    } else {
-      ctx.fillStyle = '#5a4226';
-      ctx.fillRect(sx + 2, sy + 2, S - 4, S - 4);
-      ctx.fillStyle = '#7a5c38';
-      ctx.fillRect(sx + 2, sy + 2, S - 4, 4);
-      ctx.strokeStyle = 'rgba(0,0,0,0.4)';
-      ctx.lineWidth = 1;
-      ctx.strokeRect(sx + 2.5, sy + 2.5, S - 5, S - 5);
-    }
-    // Flag pole (top-left corner, rising above the tile)
-    const px = sx + 5, pyBase = sy + 2, pyTop = sy - 10;
-    ctx.strokeStyle = '#888';
-    ctx.lineWidth = 1.5;
-    ctx.beginPath(); ctx.moveTo(px, pyBase); ctx.lineTo(px, pyTop); ctx.stroke();
-    // Flag pennant (small triangle)
-    ctx.fillStyle = '#e83030';
-    ctx.beginPath();
-    ctx.moveTo(px, pyTop);
-    ctx.lineTo(px + 8, pyTop + 4);
-    ctx.lineTo(px, pyTop + 8);
-    ctx.closePath();
-    ctx.fill();
-    // Fill bar
-    ctx.fillStyle = 'rgba(0,0,0,0.5)';
-    ctx.fillRect(sx + 3, sy + S - 6, S - 6, 3);
-    if (fillFrac > 0) {
-      ctx.fillStyle = fillFrac >= 1 ? '#e85d4a' : '#4dca7c';
-      ctx.fillRect(sx + 3, sy + S - 6, (S - 6) * fillFrac, 3);
-    }
-    // Count badge
-    if (carry.length > 0) {
-      ctx.fillStyle = '#fff';
-      ctx.font = `bold ${Math.round(S * 0.22)}px sans-serif`;
-      ctx.textAlign = 'center';
-      ctx.fillText(carry.length, sx + S / 2, sy + S - 8);
-      ctx.textAlign = 'left';
-    }
-
-  } else if (id === B_CRATE) {
-    const fill = st ? st.carrying.length / CRATE_CAPACITY : 0;
+  } else if (id === B_CRATE || id === B_FISH_DEPOT) {
+    // The worker island's depot is drawn as an ordinary storage crate
+    const fill = st ? st.carrying.length / (id === B_FISH_DEPOT ? DEPOT_CAPACITY : CRATE_CAPACITY) : 0;
     if (IMAGES.crate) {
       ctx.drawImage(IMAGES.crate, sx + 1, sy + 1, S - 2, S - 2);
     } else {
@@ -1658,6 +1617,32 @@ const BELT_FRAME_KEYS = ['belt0', 'belt1', 'belt2', 'belt3', 'belt4', 'belt5'];
 // once no longer needed.
 let DEBUG_FORCE_PROC_BELT = false;
 
+// Brass rails and a lane divider over a plain belt: the Express Belt tier
+function drawExpressTrim(ctx, dir, sx, sy, S) {
+  const horiz = dir.dx !== 0;
+  ctx.fillStyle = '#d9a83a';
+  if (horiz) {
+    ctx.fillRect(sx + 1, sy + 1, S - 2, 3);
+    ctx.fillRect(sx + 1, sy + S - 4, S - 2, 3);
+  } else {
+    ctx.fillRect(sx + 1, sy + 1, 3, S - 2);
+    ctx.fillRect(sx + S - 4, sy + 1, 3, S - 2);
+  }
+  ctx.fillStyle = '#f6d982';
+  if (horiz) {
+    ctx.fillRect(sx + 1, sy + 1, S - 2, 1);
+    ctx.fillRect(sx + 1, sy + S - 4, S - 2, 1);
+  } else {
+    ctx.fillRect(sx + 1, sy + 1, 1, S - 2);
+    ctx.fillRect(sx + S - 4, sy + 1, 1, S - 2);
+  }
+  ctx.fillStyle = 'rgba(246,217,130,0.55)';
+  for (let i = 4; i < S - 4; i += 6) {
+    if (horiz) ctx.fillRect(sx + i, sy + S / 2 - 1, 3, 2);
+    else       ctx.fillRect(sx + S / 2 - 1, sy + i, 2, 3);
+  }
+}
+
 function drawBelt(ctx, dir, sx, sy, S) {
   const frameIdx = Math.floor((beltAnim / TILE_SIZE) * BELT_FRAME_KEYS.length) % BELT_FRAME_KEYS.length;
   const sprite = DEBUG_FORCE_PROC_BELT ? null : IMAGES[BELT_FRAME_KEYS[frameIdx]];
@@ -1748,15 +1733,16 @@ function drawAllFish(ctx, c0, c1, r0, r1) {
       const st = stateAt(c, r);
       if (!st || !st.item) continue;
 
-      const fish = st.item;
-      const p    = fish.progress || 0;
-      const { nc, nr } = nextCellFor(c, r, id, st, fish);
-      const wx   = (c + 0.5 + (nc - c) * p) * TILE_SIZE - cam.x;
-      const wy   = (r + 0.5 + (nr - r) * p) * TILE_SIZE - cam.y;
-      // Idle wiggle gives each belt fish a bit of personality - out of phase
-      // with every other fish via its own randomized wigglePhase.
-      const wob  = Math.sin(game.time * 4 + (fish.wigglePhase || 0)) * 1.5;
-      drawFishSprite(ctx, fish, wx, wy + wob, 22);
+      for (const fish of (st.item2 ? [st.item2, st.item] : [st.item])) {
+        const p    = fish.progress || 0;
+        const { nc, nr } = nextCellFor(c, r, id, st, fish);
+        const wx   = (c + 0.5 + (nc - c) * p) * TILE_SIZE - cam.x;
+        const wy   = (r + 0.5 + (nr - r) * p) * TILE_SIZE - cam.y;
+        // Idle wiggle gives each belt fish a bit of personality - out of phase
+        // with every other fish via its own randomized wigglePhase.
+        const wob  = Math.sin(game.time * 4 + (fish.wigglePhase || 0)) * 1.5;
+        drawFishSprite(ctx, fish, wx, wy + wob, 22);
+      }
     }
   }
 
@@ -1839,6 +1825,72 @@ function drawChests(ctx) {
   }
 }
 
+// The worker island's landing: a flagpole with a swallow-tailed pennant that
+// has a little fish on it, and a barrel at its foot. Drawn
+// from plain pixel rectangles so it sits with the rest of the pixel art.
+// (bx, by) is where the pole meets the ground.
+function drawWorkerLanding(ctx, bx, by) {
+  const px = (c, x, y, w, h) => { ctx.fillStyle = c; ctx.fillRect(x, y, w, h); };
+
+  // Shadows
+  px('rgba(0,0,0,0.22)', bx - 6, by - 1, 26, 3);
+
+  // Barrel
+  px('#3a2616', bx + 6, by - 11, 9, 11);
+  px('#8a5a34', bx + 7, by - 10, 7, 9);
+  px('#a9774a', bx + 7, by - 10, 2, 9);
+  px('#3d3226', bx + 6, by - 8, 9, 1);
+  px('#3d3226', bx + 6, by - 4, 9, 1);
+  px('#2a1a0e', bx + 7, by - 11, 7, 1);
+
+  // Stones round the foot of the pole
+  px('#6f6b66', bx - 4, by - 3, 8, 3);
+  px('#9a9690', bx - 3, by - 3, 6, 2);
+  px('#c4c0b8', bx - 3, by - 3, 2, 1);
+
+  // Pole
+  px('#4a2f1b', bx - 1, by - 30, 3, 28);
+  px('#7a5632', bx - 1, by - 30, 2, 28);
+  px('#a47a4a', bx - 1, by - 30, 1, 28);
+  px('#8a6a3e', bx - 2, by - 24, 5, 1);
+  // Brass ball on top
+  px('#a8801f', bx - 2, by - 34, 5, 4);
+  px('#e8c43f', bx - 1, by - 34, 3, 3);
+  px('#fff2a8', bx - 1, by - 34, 1, 1);
+
+  // Pennant, rippling from the pole out to the tail
+  const FISH = ['..XXX....', '.XXXXXX.X', 'XXEXXXXXX', '.XXXXXX.X', '..XXX....'];
+  const t = performance.now() / 1000;
+  const len = 19, top = by - 29, hgt = 12;
+  const colTop = [], colH = [];
+  for (let i = 0; i < len; i++) {
+    const wave = Math.round(Math.sin(t * 3 - i * 0.5) * (i / len) * 2);
+    const taper = Math.round(i * 0.14);
+    const y0 = top + wave + taper, h = hgt - taper * 2;
+    colTop.push(y0); colH.push(h);
+    const x = bx + 2 + i;
+    const notch = i > len - 5 ? (i - (len - 5)) * 1.5 : 0;     // swallow tail
+    const cutTop = y0 + Math.floor(h / 2 - notch), cutBot = y0 + Math.ceil(h / 2 + notch);
+    if (notch > 0) {
+      px('#d9503e', x, y0, 1, cutTop - y0);
+      px('#d9503e', x, cutBot, 1, y0 + h - cutBot);
+    } else {
+      px('#d9503e', x, y0, 1, h);
+    }
+    px('#f07a5e', x, y0, 1, 1);
+    px('#a8382c', x, y0 + h - 1, 1, 1);
+  }
+  px('#7a5632', bx + 2, top - 1, 2, hgt + 2);                   // where it is tied on
+  for (let r = 0; r < FISH.length; r++) {
+    for (let c = 0; c < FISH[r].length; c++) {
+      const ch = FISH[r][c];
+      if (ch === '.') continue;
+      const i = 5 + c;
+      px(ch === 'E' ? '#a8382c' : '#f6e7c1', bx + 2 + i, colTop[i] + Math.floor(colH[i] / 2) - 2 + r, 1, 1);
+    }
+  }
+}
+
 // Worker boats (when outbound/fishing/inbound) and idle worker sprites
 // on the worker island (offshoreIslands[0]).
 function drawWorkers(ctx) {
@@ -1852,26 +1904,7 @@ function drawWorkers(ctx) {
     const fx = (wisl.cx + 0.5) * S - cam.x - 4;
     const fy = (wisl.cy - 0.5) * S - cam.y;
     if (fx > -S * 2 && fx < VW + S * 2 && fy > -S * 2 && fy < VH + S * 2) {
-      // Pole
-      ctx.strokeStyle = '#808080';
-      ctx.lineWidth = 1.5;
-      ctx.beginPath();
-      ctx.moveTo(fx, fy + 18);
-      ctx.lineTo(fx, fy);
-      ctx.stroke();
-      // Flag
-      ctx.fillStyle = '#e85d4a';
-      ctx.beginPath();
-      ctx.moveTo(fx, fy);
-      ctx.lineTo(fx + 12, fy + 5);
-      ctx.lineTo(fx, fy + 10);
-      ctx.closePath();
-      ctx.fill();
-      // "W" label on the flag
-      ctx.fillStyle = '#fff';
-      ctx.font = `bold ${5 / ZOOM > 5 ? 5 : 5}px sans-serif`;
-      ctx.font = 'bold 5px sans-serif';
-      ctx.fillText('W', fx + 2, fy + 8);
+      drawWorkerLanding(ctx, Math.round(fx), Math.round(fy + 18));
     }
   }
 
@@ -1887,8 +1920,11 @@ function drawWorkers(ctx) {
       const walkPhase = (ws && ws.walkTimer <= 0) ? ws.walkPhase : 0;
       const facing    = ws ? ws.facing : 1;
       _drawMiniPlayer(ctx, sx, sy, 0.45, walkPhase, facing);
+    } else if (_workerOnLand(w)) {
+      // Still on the island: walk to the shore (or back to the depot) on foot
+      _drawMiniPlayer(ctx, sx, sy, 0.45, (performance.now() / 260) % 1, w.targetWx < w.wx ? -1 : 1);
     } else {
-      // Worker in a boat - scaled-down player boat
+      // Out on the water: scaled-down player boat
       const angle = Math.atan2(w.targetWy - w.wy, w.targetWx - w.wx);
       // Draw scaled boat hull
       ctx.save();
@@ -1921,20 +1957,29 @@ function drawWorkers(ctx) {
         ctx.beginPath();
         ctx.arc(lx + Math.cos(lineAng) * 8, ly + Math.sin(lineAng) * 8, 1.8, 0, Math.PI * 2);
         ctx.fill();
-      } else if (w.state === 'inbound' && w.fish && w.fish.length) {
-        // Fish count badge above boat
-        ctx.fillStyle = 'rgba(0,0,0,0.6)';
-        ctx.beginPath();
-        ctx.roundRect(sx - 9, sy - 14, 18, 9, 3);
-        ctx.fill();
-        ctx.fillStyle = '#4dca7c';
-        ctx.font = 'bold 6px sans-serif';
-        ctx.textAlign = 'center';
-        ctx.fillText(`+${w.fish.length}`, sx, sy - 7);
-        ctx.textAlign = 'left';
       }
     }
+    if (w.state === 'inbound') drawWorkerFishBadge(ctx, sx, sy, w);
   }
+}
+
+// Boats are only for water: a worker is on foot while their tile is land.
+function _workerOnLand(w) {
+  return _isLand(tileAt(Math.floor(w.wx / TILE_SIZE), Math.floor(w.wy / TILE_SIZE)));
+}
+
+// Catch count above a worker coming home
+function drawWorkerFishBadge(ctx, sx, sy, w) {
+  if (!w.fish || !w.fish.length) return;
+  ctx.fillStyle = 'rgba(0,0,0,0.6)';
+  ctx.beginPath();
+  ctx.roundRect(sx - 9, sy - 24, 18, 9, 2);
+  ctx.fill();
+  ctx.fillStyle = '#4dca7c';
+  ctx.font = 'bold 6px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText(`+${w.fish.length}`, sx, sy - 17);
+  ctx.textAlign = 'left';
 }
 
 // Draws a miniature version of the player character centered at (sx, sy).
@@ -2569,22 +2614,28 @@ function drawHUD(ctx, canvas, dt) {
   }
 
   // Corner hint - only show placement controls while in build mode
-  if (buildMode.active) {
+  if (buildMode.active && !document.body.classList.contains('build-menu-open')) {
     ctx.fillStyle = 'rgba(255,255,255,0.28)';
     ctx.font = '11px "Segoe UI", system-ui, sans-serif';
     ctx.textAlign = 'right'; ctx.textBaseline = 'bottom';
     ctx.fillText('Left-click place  |  Right-click remove/cancel  |  [B] Toggle menu', cw - 14, ch - 10);
   }
 
-  // Stats pill
-  ctx.fillStyle = 'rgba(8,14,8,0.75)';
-  roundRect(ctx, cw - 164, 10, 152, 54, 8); ctx.fill();
-  ctx.fillStyle = '#8a9a8a';
-  ctx.font = '11px "Segoe UI", system-ui, sans-serif';
-  ctx.textAlign = 'right'; ctx.textBaseline = 'top';
-  ctx.fillText(`Sold: ${game.fishSold} fish`, cw - 18, 18);
-  ctx.fillText(`Lifetime: $${formatMoney(game.lifetimeEarned)}`, cw - 18, 33);
-  ctx.fillText(formatTime(game.dayTime), cw - 18, 48);
+  // Sold / lifetime / day clock: plain HTML text, so it stays sharp at any pixel ratio
+  updateStatsHud();
+}
+
+let _statsHudEls = null, _statsHudKey = '';
+function updateStatsHud() {
+  if (!_statsHudEls) {
+    _statsHudEls = ['statsSold', 'statsLifetime', 'statsClock'].map(id => document.getElementById(id));
+    if (_statsHudEls.some(e => !e)) { _statsHudEls = null; return; }
+  }
+  const vals = [`${game.fishSold}`, `$${formatMoney(game.lifetimeEarned)}`, formatTime(game.dayTime)];
+  const key = vals.join('|');
+  if (key === _statsHudKey) return;
+  _statsHudKey = key;
+  vals.forEach((v, i) => { _statsHudEls[i].textContent = v; });
 }
 
 function formatTime(s) {
@@ -2593,6 +2644,7 @@ function formatTime(s) {
 }
 
 function roundRect(ctx, x, y, w, h, r) {
+  r = Math.min(r, 3);                 // crisp, barely rounded corners
   ctx.beginPath();
   ctx.moveTo(x + r, y); ctx.lineTo(x + w - r, y);
   ctx.quadraticCurveTo(x + w, y,   x + w, y + r);
