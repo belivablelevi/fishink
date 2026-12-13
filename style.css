@@ -1189,6 +1189,8 @@ body.touch-active .tutorial-step-hint  { font-size: 10.5px; margin: 0 0 5px; }
   margin: 0 0 10px;
 }
 .tutorial-step-why:empty, .tutorial-step-hint:empty { display: none; }
+/* The card shows only the bold line; the longer explanation stays in How to Play */
+.tutorial-overlay .tutorial-step-why { display: none; }
 .tutorial-btn-row { display: flex; gap: 8px; justify-content: center; }
 .tutorial-next-btn {
   appearance: none;
@@ -2058,102 +2060,6 @@ body.touch-active .bottom-right-group { right: 90px; bottom: 20px; }
 .item-tip .it-cost.locked { color: #e8a030; }
 .item-tip .it-desc { font-size: 13px; line-height: 1.5; color: #e6efe9; margin-top: 8px; }
 .item-tip .it-stat { font-size: 12px; font-weight: 700; color: #9fdcc0; margin-top: 8px; padding-top: 8px; border-top: 1px solid rgba(255,255,255,0.1); }
-
-/* ─── Tutorial card: a plain wooden notice board ─────────────────────────── */
-.tutorial-overlay {
-  --c-text: #fff3d6;
-  --c-muted: #dcc096;
-  --c-border: rgba(255,226,168,0.2);
-  --c-accent: #ffc75a;
-  --c-mint: #a6e58f;
-  font-family: var(--font-ui);
-  color: var(--c-text);
-  text-align: left;
-  padding: 14px 16px 12px;
-  background: #3b2616;
-  border: 3px solid #1c1008;
-  border-radius: 3px;
-  box-shadow: inset 0 0 0 2px #6b4527, 0 5px 0 rgba(20,10,4,0.45), 0 14px 28px rgba(0,0,0,0.35);
-}
-.tutorial-progress { height: 4px; background: #1c1008; }
-.tutorial-progress-fill { background: #ffc75a; }
-.tutorial-head { justify-content: flex-start; gap: 10px; margin: 4px 0 9px; }
-.tutorial-badge {
-  width: 22px; height: 22px; border-radius: 2px;
-  background: #ffc75a; color: #2a160a;
-  font-family: var(--font-ui); font-size: 14px; font-weight: 700;
-}
-.tutorial-badge.done { background: #a6e58f; }
-.tutorial-step-count {
-  font-family: var(--font-ui);
-  font-size: 13px; font-weight: 700;
-  letter-spacing: 0.06em; text-transform: uppercase;
-  color: #ffc75a;
-}
-.tutorial-navs { display: flex; gap: 4px; margin-left: auto; }
-.tutorial-nav {
-  width: 24px; height: 24px;
-  background: #6b4527; color: #fff3d6;
-  border: 2px solid #1c1008; border-radius: 2px;
-  box-shadow: inset 0 2px 0 #8d6038;
-}
-.tutorial-nav:hover:not(:disabled) { background: #7f5430; }
-.tutorial-nav:disabled { opacity: 0.35; }
-.tutorial-step-text { font-size: 16px; line-height: 1.4; font-weight: 700; color: #fff3d6; margin: 0 0 6px; }
-.tutorial-step-why { font-size: 13px; line-height: 1.5; font-weight: 500; color: #e3cba0; margin: 0 0 10px; }
-.tutorial-step-why strong { color: #fff; }
-.tutorial-step-hint {
-  display: block;
-  font-size: 13px; font-weight: 700;
-  color: #c9f0b4;
-  background: rgba(0,0,0,0.25);
-  border: none; border-left: 3px solid #a6e58f;
-  border-radius: 0 2px 2px 0;
-  padding: 6px 10px;
-  margin: 0 0 10px;
-}
-.tutorial-step-hint:empty { display: none; }
-.tutorial-btn-row { justify-content: flex-end; align-items: center; gap: 10px; }
-.tut-meter, .tut-meter > i { border-radius: 2px; }
-
-/* buttons, here and in the How to Play panel */
-.tutorial-next-btn, .tutorial-skip-btn {
-  font-family: var(--font-ui);
-  font-size: 14px; font-weight: 700;
-}
-.tutorial-next-btn {
-  order: 2;
-  background: #ffc75a; color: #2a160a;
-  border: 3px solid #1c1008; border-radius: 2px;
-  box-shadow: inset 0 2px 0 #ffe29a, inset 0 -3px 0 #d9962e;
-  padding: 4px 16px;
-}
-.tutorial-next-btn:hover { filter: none; background: #ffd37a; }
-.tutorial-next-btn:active { transform: translateY(1px); box-shadow: inset 0 2px 0 #ffe29a, inset 0 -2px 0 #d9962e; }
-.tutorial-skip-btn {
-  order: 1;
-  background: #6b4527; color: #fff3d6;
-  border: 2px solid #1c1008; border-radius: 2px;
-  box-shadow: inset 0 2px 0 #8d6038;
-  padding: 4px 12px;
-}
-.tutorial-skip-btn:hover { background: #7f5430; color: #fff3d6; }
-/* "Skip tutorial" itself is only a quiet link */
-.tutorial-btn-row .tutorial-skip-btn { background: none; border: none; box-shadow: none; color: #c9ae82; padding: 4px 6px; text-decoration: underline; text-decoration-color: transparent; }
-.tutorial-btn-row .tutorial-skip-btn:hover { background: none; color: #fff3d6; text-decoration-color: currentColor; }
-.tutorial-skip-choice { justify-content: flex-end; }
-.tutorial-skip-q { font-family: var(--font-ui); font-size: 14px; font-weight: 700; text-align: left; color: #fff3d6; }
-
-/* hotkey callouts */
-.tutorial-key {
-  min-width: 18px;
-  background: #f3dfb5; color: #2a160a;
-  border: 2px solid #1c1008; border-bottom-width: 3px;
-  border-radius: 2px;
-  box-shadow: none;
-  padding: 0 5px;
-  font-family: var(--font-ui); font-size: 13px; font-weight: 700; letter-spacing: 0;
-}
 
 /* ─── Title screen - painted beach with a wooden signpost ──────────────────── */
 .main-menu {

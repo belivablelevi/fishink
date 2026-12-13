@@ -133,12 +133,10 @@
   <div id="tutorialOverlay" class="tutorial-overlay hidden">
     <div class="tutorial-progress"><div class="tutorial-progress-fill" id="tutorialProgressFill"></div></div>
     <div class="tutorial-head">
+      <button class="tutorial-nav" id="tutorialBackBtn" onclick="tutorialBack()" title="Previous step">&#8249;</button>
       <div class="tutorial-badge" id="tutorialBadge">1</div>
       <div class="tutorial-step-count" id="tutorialStepCount"></div>
-      <div class="tutorial-navs">
-        <button class="tutorial-nav" id="tutorialBackBtn" onclick="tutorialBack()" title="Previous step">&#8249;</button>
-        <button class="tutorial-nav" id="tutorialFwdBtn" onclick="tutorialForward()" title="Next step">&#8250;</button>
-      </div>
+      <button class="tutorial-nav" id="tutorialFwdBtn" onclick="tutorialForward()" title="Next step">&#8250;</button>
     </div>
     <div class="tutorial-step-text" id="tutorialStepText"></div>
     <div class="tutorial-step-why" id="tutorialStepWhy"></div>
