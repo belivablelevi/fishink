@@ -901,9 +901,9 @@ function _renderResearchTip(el) {
     skip.textContent = 'Not now';
   } else {
     _setOverlayParts('Research · 2 of 2',
-      'Each research is bought once with cash and lasts until you prestige.',
-      'Start with <strong>Advanced Tooling</strong>: it raises every machine\'s upgrade cap from Lv 5 to Lv 8. '
-      + 'Some research needs another first, like Precision Engineering after Advanced Tooling.', true, 'Got it');
+      'Each research is bought once and lasts until you prestige. Start with <strong>Advanced Tooling</strong>: '
+      + 'it raises every machine\'s upgrade cap from Lv 5 to Lv 8.',
+      'Some research needs another first, like Precision Engineering after Advanced Tooling.', true, 'Got it');
     skip.classList.add('hidden');
   }
   const key = 'research:' + RESEARCH_TIP.step;
