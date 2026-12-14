@@ -1,6 +1,6 @@
 // Fish INK Factory - game loop
 
-const GAME_VERSION = '1.14.0';
+const GAME_VERSION = '1.14.1';
 
 let canvas, ctx;
 let lastTime = 0;
