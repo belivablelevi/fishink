@@ -1,6 +1,6 @@
 // Fish INK Factory - game loop
 
-const GAME_VERSION = '1.13.8';
+const GAME_VERSION = '1.14.0';
 
 let canvas, ctx;
 let lastTime = 0;
@@ -78,14 +78,40 @@ function loadImages(cb, onProgress) {
   }
 }
 
+// The loading bar. Callers say where the bar should get to and what is going
+// on (to); the bar eases there instead of jumping, and while a slow step (the
+// cloud save) is running it keeps creeping toward that step's ceiling, so it
+// never looks frozen. It only reaches 100% when loading is really done.
 function startLoadingAnimation() {
   const fill = document.getElementById('loadingBarFill');
+  const text = document.getElementById('loadingText');
+  const bar  = document.getElementById('mmLoadBar');
+  let target = 0.04, cap = 0.2, shown = 0.04, label = 'Loading', raf = 0, last = 0;
+  const draw = () => {
+    if (fill) fill.style.width = `${(shown * 100).toFixed(1)}%`;
+    if (text) text.textContent = `${label} ${Math.round(shown * 100)}%`;
+    if (bar && bar.parentElement) bar.parentElement.setAttribute('aria-valuenow', String(Math.round(shown * 100)));
+  };
+  const tick = ts => {
+    const dt = Math.min(0.1, (ts - (last || ts)) / 1000);
+    last = ts;
+    // Creep toward the ceiling of the current step while we wait
+    if (target < cap) target += (cap - target) * dt * 0.25;
+    shown += (target - shown) * Math.min(1, dt * 7);
+    if (target - shown < 0.0005) shown = target;
+    draw();
+    raf = requestAnimationFrame(tick);
+  };
+  draw();
+  raf = requestAnimationFrame(tick);
   return {
-    setProgress(pct) {
-      const clamped = Math.max(4, Math.min(100, pct * 100));
-      if (fill) fill.style.width = `${clamped}%`;
+    // frac: 0..1 where the bar should get to. cap: how far it may creep while this step runs.
+    to(frac, lbl, creepTo) {
+      target = Math.max(target, Math.min(1, frac));
+      cap = Math.max(target, creepTo == null ? target : Math.min(0.99, creepTo));
+      if (lbl) label = lbl;
     },
-    stop() {},
+    stop() { cancelAnimationFrame(raf); shown = target; draw(); },
   };
 }
 
@@ -116,7 +142,7 @@ function init() {
     initMachinesMenu();
     initLeaderboardMenu();
     initBulkSelect();
-    loadingAnim.setProgress(1);
+    loadingAnim.to(0.7, 'Setting up', 0.74);
 
     // Try to load a cloud save for returning players. We do this before
     // runStartScreens so the data is applied before any UI touches the game state.
@@ -124,6 +150,9 @@ function init() {
     // overwrite the intentionally fresh local start.
     const skipCloud = localStorage.getItem('fishink_skip_cloud');
     localStorage.removeItem('fishink_skip_cloud');
+
+    const cloudWork = !skipCloud && isLeaderboardConfigured() && (!!localStorage.getItem(GOOGLE_LINK_PENDING_KEY) || (typeof cloudUsername === 'function' && !!cloudUsername()));
+    if (cloudWork) loadingAnim.to(0.76, 'Getting your save', 0.96);
 
     // If this device just came back from an OAuth redirect that was started
     // by an EXISTING recovery-code player linking their account (rather than
@@ -218,6 +247,7 @@ function init() {
 
     checkForUpdate();
 
+    loadingAnim.to(1, 'Ready');
     setTimeout(() => {
       loadingAnim.stop();
       const startGame = () => runStartScreens(() => {
@@ -237,7 +267,7 @@ function init() {
         return;
       }
       showMainMenu(startGame);
-    }, 200);
+    }, 450);
   };
 
   // Build menu's swatches snapshot drawBlock() into <canvas> previews, so it
@@ -249,9 +279,8 @@ function init() {
     if (remaining > 0) setTimeout(finishLoading, remaining);
     else finishLoading();
   }, (loaded, total) => {
-    // Cap real progress at 92% so the bar doesn't sit at 100% for the
-    // remainder of the artificial minimum-duration wait.
-    loadingAnim.setProgress(Math.min(loaded / total, 0.92));
+    // The art is the first 65% of the bar; setting up and the cloud save fill the rest
+    loadingAnim.to(0.65 * loaded / total, 'Loading art', 0.65 * (loaded + 1) / total);
   });
 }
 

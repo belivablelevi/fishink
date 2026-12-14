@@ -371,6 +371,13 @@ function submitLeaderboardScore() {
 // result object rather than throwing, so callers (the Leaderboard tab) can
 // render every outcome - unconfigured, network error, or success - without
 // a try/catch of their own.
+// Test and QA accounts are kept off the board. The database deletes them too
+// (leaderboard/auto_delete_names.sql); this hides any that are still there.
+function _nameHidden(name) {
+  const n = String(name || '').toLowerCase();
+  return n.replace(/[^a-z0-9]/g, '').includes('testing') || n.includes('qa');
+}
+
 async function fetchLeaderboard() {
   if (!isLeaderboardConfigured()) return { configured: false };
 
@@ -381,14 +388,14 @@ async function fetchLeaderboard() {
       { headers: leaderboardHeaders() }
     );
     if (!topRes.ok) return { configured: true, error: true, status: topRes.status };
-    const top = await topRes.json();
+    const top = (await topRes.json()).filter(r => !_nameHidden(r.name));
 
     const meRes = await fetch(
       `${SUPABASE_URL}/rest/v1/leaderboard_scores?select=name,lifetime_earned&client_id=eq.${clientId}`,
       { headers: leaderboardHeaders() }
     );
     const meRows = meRes.ok ? await meRes.json() : [];
-    const me = meRows[0] || null;
+    const me = meRows[0] && !_nameHidden(meRows[0].name) ? meRows[0] : null;
 
     let myRank = null;
     if (me) {

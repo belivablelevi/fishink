@@ -96,7 +96,7 @@ const buildMode = {
   selectedId: B_BELT,
   beltDir: 0,      // index into BELT_DIRS - rotated with R before placing
   boxMode: false,  // X toggles - drag a rectangle to bulk place/remove
-  pendingMove: null, // { id, dir, level, config } set by movePickUpBlock(); free placement + state restore
+  pendingMove: null, // { id, dir, level, config, live } set by movePickUpBlock(); free placement + state restore (live = what it holds)
 };
 
 // Per-block popup - opened by clicking a placed machine tile, or by pressing
@@ -497,13 +497,17 @@ function triggerInteract(fromKey = false) {
 }
 
 function updatePlayer(dt) {
+  // In the Wharf (js/wharf.js) the island player stays put and a separate avatar walks
+  if (typeof wharfActive === 'function' && wharfActive()) { wharfUpdate(dt); return; }
   const kx = ((KEYS['d'] || KEYS['D'] || KEYS['ArrowRight']) ? 1 : 0) - ((KEYS['a'] || KEYS['A'] || KEYS['ArrowLeft'])  ? 1 : 0);
   const ky = ((KEYS['s'] || KEYS['S'] || KEYS['ArrowDown'])  ? 1 : 0) - ((KEYS['w'] || KEYS['W'] || KEYS['ArrowUp'])    ? 1 : 0);
   // On touch devices joystickVector carries movement instead of key state;
   // it stays {0,0} on desktop, so keyboard input always wins when present
   // and this is a no-op there.
-  const dx = manualCast.active ? 0 : (kx !== 0 ? kx : joystickVector.x);
-  const dy = manualCast.active ? 0 : (ky !== 0 ? ky : joystickVector.y);
+  // No walking mid-cast or while the Wardrobe is open over the game
+  const frozen = manualCast.active || (typeof wardrobeIsOpen === 'function' && wardrobeIsOpen());
+  const dx = frozen ? 0 : (kx !== 0 ? kx : joystickVector.x);
+  const dy = frozen ? 0 : (ky !== 0 ? ky : joystickVector.y);
 
   const len = Math.sqrt(dx * dx + dy * dy) || 1;
   const spd = (player.inBoat ? BOAT_SPEED : PLAYER_SPEED) * dt;
@@ -629,6 +633,7 @@ function updatePlayer(dt) {
 // Which popup kind (if any) E should open for a hovered block id.
 function interactionKindFor(id) {
   if (id === B_SORTER) return 'sorter';
+  if (id === B_SMART_ROUTER) return 'router';
   if (id === B_CRATE) return 'crate';
   if (id === B_RECYCLER) return 'recycler';
   if (id === B_PACKER) return 'packer';
@@ -714,6 +719,7 @@ function paintBuildTile(c, r) {
 
 function handleClick(e) {
   if (e.button !== 0 && e.button !== 2) return;
+  if (typeof wharfActive === 'function' && wharfActive()) { wharfClick(e); return; }
   const { c, r } = tileFromMouse(mouseCanvas.x, mouseCanvas.y);
 
   // Pet placement mode - left click places the pet; right click cancels

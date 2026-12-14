@@ -281,6 +281,7 @@ async function cloudSignOut() {
   localStorage.removeItem(LEADERBOARD_NAME_KEY);
   localStorage.removeItem(CLOUD_RECOVERY_KEY);
   localStorage.removeItem('fishink_guest');
+  if (typeof clearSavedLook === 'function') clearSavedLook();
   location.reload();
 }
 
@@ -311,6 +312,7 @@ let _pushTimer = null;
 // actual response instead of firing-and-forgetting.
 function _doCloudPush(keepalive) {
   if (!isLeaderboardConfigured()) return Promise.resolve();
+  if (typeof devDataTainted === 'function' && devDataTainted()) return Promise.resolve(); // test data from js/dev.js
   if (!cloudUsername()) return Promise.resolve();
   setCloudStatus(CLOUD_STATUS.SYNCING);
   const saveData = typeof serializeGame === 'function' ? serializeGame() : {};

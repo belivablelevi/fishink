@@ -60,3 +60,12 @@ itself.
    if step 4 above is done.
 6. Reload the game. The welcome screen gains a "Continue with Google" option
    alongside New Player / Sign In - Returning Player.
+
+## Keeping names off the leaderboard
+
+Run `leaderboard/auto_delete_names.sql` in the Supabase SQL editor (after
+`schema.sql`). It adds a `blocked_names` table that only you can read or change.
+Add a name to it and every matching row is deleted from the leaderboard
+straight away, and any later score submitted under that name is thrown away.
+The names stay in your database, not in the game's code. The comments at the
+bottom of the file show how to add, widen and remove a name.

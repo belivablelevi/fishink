@@ -371,27 +371,15 @@ function _mmBeachStuff(g, t) {
   }
 }
 
-// The fisher, in the same hat and vest as the in-game character. Drawn once
-// onto a small canvas so he can be picked up and thrown like the others.
-// Origin inside the sprite: px 10, py 26 (his feet end at py + 11).
+// The fisher wears the player's own look (js/look.js). Drawn once onto a
+// small canvas so he can be picked up and thrown like the others; ox/oy is
+// where the canvas is drawn from, so his feet always land in the same spot.
+// setPlayerLook() clears MM.fisherCv so a Wardrobe change shows up here.
 function _mmFisherSprite() {
   if (MM.fisherCv) return MM.fisherCv;
-  const cv = MM.fisherCv = Object.assign(document.createElement('canvas'), { width: 20, height: 38 });
-  const g = cv.getContext('2d');
-  const px = 10, py = 26;
-  _mmRect(g, '#3e4a28', px - 6, py + 1, 3, 9);
-  _mmRect(g, '#3e4a28', px - 1, py + 1, 3, 8);
-  _mmRect(g, '#1f1f14', px - 7, py + 9, 4, 2);
-  _mmRect(g, '#2a1808', px - 5, py - 12, 12, 14);
-  _mmRect(g, '#a8916a', px - 4, py - 11, 10, 12);
-  _mmRect(g, '#2a6a78', px - 4, py - 11, 3, 8);
-  _mmRect(g, '#f0c880', px - 7, py - 5, 4, 3);
-  _mmRect(g, '#f0d090', px - 3, py - 19, 8, 8);
-  _mmRect(g, '#1a1a2a', px - 2, py - 16, 2, 2);
-  _mmRect(g, '#8a7550', px - 5, py - 21, 12, 2);
-  _mmRect(g, '#a8916a', px - 3, py - 25, 8, 4);
-  _mmRect(g, '#6e5c3e', px - 3, py - 22, 8, 1);
-  return cv;
+  const fr = lookStandingFrame(playerLook, 'left');
+  fr.ox = PSHEET.ax; fr.oy = PSHEET.ay - 18;
+  return (MM.fisherCv = fr);
 }
 
 // The sandcastle: click it and it crumbles, then builds itself back up.
@@ -432,43 +420,37 @@ function _mmCastleStep(dt) {
 }
 
 // Ragdoll parts: each limb is drawn from its own joint and swings on its own.
+// They are cut from the player's standing frame (PLAYER_PARTS.ragdoll), each
+// with the joint it hangs from.
 function _mmFisherParts() {
   if (MM.fisherParts) return MM.fisherParts;
-  const mk = (w, h, draw) => { const cv = Object.assign(document.createElement('canvas'), { width: w, height: h }); draw(cv.getContext('2d')); return cv; };
+  const fr = lookStandingFrame(playerLook, 'down');
+  const cut = id => {
+    const { rect: [x, y, w, h], joint: [jx, jy] } = PLAYER_PARTS.ragdoll[id];
+    const cv = Object.assign(document.createElement('canvas'), { width: w, height: h });
+    cv.getContext('2d').drawImage(fr, x, y, w, h, 0, 0, w, h);
+    cv.jx = jx; cv.jy = jy;
+    return cv;
+  };
   return MM.fisherParts = {
-    torso: mk(14, 16, g => {
-      _mmRect(g, '#2a1808', 1, 1, 12, 14);
-      _mmRect(g, '#a8916a', 2, 2, 10, 12);
-      _mmRect(g, '#2a6a78', 2, 2, 3, 8);
-    }),
-    head: mk(14, 16, g => {
-      _mmRect(g, '#f0d090', 3, 7, 8, 8);
-      _mmRect(g, '#1a1a2a', 4, 10, 2, 2);
-      _mmRect(g, '#8a7550', 1, 5, 12, 2);
-      _mmRect(g, '#a8916a', 3, 1, 8, 4);
-      _mmRect(g, '#6e5c3e', 3, 4, 8, 1);
-    }),
-    leg: mk(6, 12, g => {
-      _mmRect(g, '#3e4a28', 1, 0, 3, 9);
-      _mmRect(g, '#1f1f14', 0, 9, 5, 2);
-    }),
-    arm: mk(3, 9, g => {
-      _mmRect(g, '#a8916a', 0, 0, 3, 7);
-      _mmRect(g, '#f0c880', 0, 7, 3, 2);
-    }),
+    head: cut('head'), torso: cut('torso'),
+    armA: cut('armA'), armB: cut('armB'), legA: cut('legA'), legB: cut('legB'),
   };
 }
 
 // Joints are relative to his hip. s = -1 for limbs that hang, +1 for the head,
 // which stands up and is held there by a springy neck.
+// Joints come from PLAYER_PARTS.ragdoll, measured from his hip.
 const MM_LIMBS = [
-  { id: 'armB', jx: 5, jy: -11, L: 8, s: -1, k: 4, d: 1.2 },
-  { id: 'legB', jx: 0, jy: 0, L: 9, s: -1, k: 6, d: 1.5 },
-  { id: 'legA', jx: -5, jy: 0, L: 9, s: -1, k: 6, d: 1.5 },
-  { id: 'head', jx: 0, jy: -12, L: 7, s: 1, k: 110, d: 6 },
-  { id: 'armA', jx: -5, jy: -11, L: 8, s: -1, k: 4, d: 1.2 },
-];
-
+  { id: 'armB', L: 8, s: -1, k: 4, d: 1.2 },
+  { id: 'legB', L: 10, s: -1, k: 6, d: 1.5 },
+  { id: 'legA', L: 10, s: -1, k: 6, d: 1.5 },
+  { id: 'head', L: 8, s: 1, k: 110, d: 6 },
+  { id: 'armA', L: 8, s: -1, k: 4, d: 1.2 },
+].map(l => {
+  const R = PLAYER_PARTS.ragdoll, p = R[l.id];
+  return { ...l, jx: p.rect[0] + p.joint[0] - R.hip[0], jy: p.rect[1] + p.joint[1] - R.hip[1] };
+});
 function _mmRagdoll(c, dt) {
   const r = c.rag || (c.rag = { on: false });
   if (c.state === 'idle') { r.on = false; return; }
@@ -512,15 +494,16 @@ function _mmRagdoll(c, dt) {
 
 function _mmDrawFisherRagdoll(g, c, x, y) {
   const P = _mmFisherParts(), r = c.rag, a = c.angle, ca = Math.cos(a), sa = Math.sin(a);
-  g.translate(x, y + 8);                            // the hip
+  // The hip, below the standing frame's origin (cell y PSHEET.ay - 18)
+  g.translate(x, y + PLAYER_PARTS.ragdoll.hip[1] - (PSHEET.ay - 18));
   for (const l of MM_LIMBS) {
-    const q = r.l[l.id];
+    const q = r.l[l.id], img = P[l.id];
     g.save();
     g.translate(l.jx * ca - l.jy * sa, l.jx * sa + l.jy * ca);
-    if (l.id === 'head') { g.rotate(q.a); g.drawImage(P.head, -7, -15); }
-    else { g.rotate(-q.a); const img = l.id.startsWith('leg') ? P.leg : P.arm; g.drawImage(img, l.id.startsWith('leg') ? -2 : -1, 0); }
+    g.rotate(l.id === 'head' ? q.a : -q.a);
+    g.drawImage(img, -img.jx, -img.jy);
     g.restore();
-    if (l.id === 'legA') { g.save(); g.rotate(a); g.drawImage(P.torso, -7, -14); g.restore(); }
+    if (l.id === 'legA') { g.save(); g.rotate(a); g.drawImage(P.torso, -P.torso.jx, -P.torso.jy); g.restore(); }
   }
 }
 
@@ -697,7 +680,8 @@ function _mmDrawCritter(g, c, t) {
   } else if (c.kind === 'fisher') {
     if (c.state === 'idle' || !c.rag || !c.rag.on) {
       g.translate(gx, gy - c.off - z + sink + Math.round(Math.sin(t * 1.6) * 0.6));
-      g.drawImage(_mmFisherSprite(), -10, -19);
+      const fs = _mmFisherSprite();
+      g.drawImage(fs, -fs.ox, -fs.oy);
     } else {
       _mmDrawFisherRagdoll(g, c, gx, gy - c.off - z + sink);
     }
@@ -1011,9 +995,9 @@ function _mmPlankTexture(seed, point) {
 }
 
 // ─── Opening and closing ─────────────────────────────────────────────────────
-const MM_PANELS = ['leaderboardPanel', 'howToPanel', 'mmControlsPanel', 'soundPanel'];
+const MM_PANELS = ['leaderboardPanel', 'howToPanel', 'mmControlsPanel', 'soundPanel', 'wardrobePanel'];
 // In-game panels that Esc should shut before it brings the menu back
-const MM_GAME_PANELS = ['soundPanel', 'gameMenuPanel', 'machinesPanel', 'leaderboardPanel', 'howToPanel'];
+const MM_GAME_PANELS = ['soundPanel', 'gameMenuPanel', 'machinesPanel', 'leaderboardPanel', 'howToPanel', 'wardrobePanel', 'casinoPanel'];
 
 function openMenuInGame() {
   MM_GAME_PANELS.forEach(id => document.getElementById(id)?.classList.add('hidden'));
@@ -1106,6 +1090,7 @@ function _mmWire(root) {
   on('mmLeaderboardBtn', () => _mmTogglePanel('leaderboardPanel', renderLeaderboardPanel));
   on('mmSoundBtn', () => _mmTogglePanel('soundPanel'));
   on('mmControlsBtn', () => _mmTogglePanel('mmControlsPanel', _mmRenderControls));
+  on('mmWardrobeBtn', () => _mmTogglePanel('wardrobePanel', renderWardrobe));
   on('mmControlsCloseBtn', () => _mmClosePanels());
 
   // Keep game shortcuts (B, Tab, ...) from acting on the world behind the menu.

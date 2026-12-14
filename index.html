@@ -49,12 +49,13 @@
       <div class="mm-stage">
       <div class="mm-loading" role="progressbar" aria-label="Loading">
         <div class="mm-loadbar" id="mmLoadBar"><div class="mm-loadgroove"><div class="mm-loadfill" id="loadingBarFill"></div></div></div>
-        <div class="mm-loadtext">Loading</div>
+        <div class="mm-loadtext" id="loadingText">Loading 0%</div>
       </div>
       <nav class="mm-signpost">
         <button class="mm-plank mm-plank-big" id="mmPlayBtn" data-point="right">Start Fishing</button>
         <button class="mm-plank" id="mmHowToBtn" data-point="left">How to Play</button>
         <button class="mm-plank" id="mmControlsBtn" data-point="right">Controls</button>
+        <button class="mm-plank" id="mmWardrobeBtn" data-point="left">Wardrobe</button>
         <button class="mm-plank" id="mmLeaderboardBtn" data-point="right">Leaderboard</button>
         <button class="mm-plank" id="mmSoundBtn" data-point="left">Sound</button>
       </nav>
@@ -115,6 +116,32 @@
 
   <button id="leaderboardToggleBtn" class="leaderboard-toggle-btn" title="Leaderboard">&#127942;</button>
   <button id="howToBtn" class="howto-toggle-btn" title="How to play" onclick="toggleHowTo()">?</button>
+  <button id="wardrobeBtn" class="wardrobe-toggle-btn" title="Wardrobe"><img src="img/icon-wardrobe.png" alt="Wardrobe"></button>
+
+  <div id="wardrobePanel" class="wardrobe-panel hidden" role="dialog" aria-label="Wardrobe">
+    <div class="menu-header">
+      <div class="menu-title">FISH INK <span>WARDROBE</span></div>
+      <button class="menu-close" id="wardrobeCloseBtn" title="Close">&times;</button>
+    </div>
+    <div class="wardrobe-card">
+      <div class="wardrobe-body">
+        <div class="wardrobe-preview">
+          <canvas id="wardrobeCanvas" width="96" height="144"></canvas>
+          <div class="wardrobe-turn">
+            <button type="button" class="wd-btn" id="wdTurnL" title="Turn" aria-label="Turn left">&#9664;</button>
+            <button type="button" class="wd-btn" id="wdWalk">Walk</button>
+            <button type="button" class="wd-btn" id="wdTurnR" title="Turn" aria-label="Turn right">&#9654;</button>
+          </div>
+        </div>
+        <div class="wardrobe-options" id="wardrobeOptions"></div>
+      </div>
+      <div class="wardrobe-actions">
+        <button type="button" class="wd-btn" id="wdRandom">Randomize</button>
+        <button type="button" class="wd-btn" id="wdReset">Reset</button>
+        <button type="button" class="wd-btn primary" id="wdDone">Done</button>
+      </div>
+    </div>
+  </div>
   <div id="howToPanel" class="howto-panel hidden">
     <div class="menu-header">
       <div class="menu-title">HOW <span>TO PLAY</span></div>
@@ -161,12 +188,50 @@
   </div>
 
   <div class="bottom-right-group">
+    <button id="wharfBtn" class="wharf-btn" title="Visit the Wharf and meet other players">Wharf <span class="wharf-beta">Beta</span></button>
     <button id="bulkSelectBtn" class="bulk-select-trigger" title="Bulk configure machines">Bulk Edit</button>
     <button id="buildHint" class="build-hint" onclick="triggerBuildToggle()" title="Open Build Mode (B)">
       <span class="build-hint-key">B</span>
       <span class="build-hint-label">Build</span>
     </button>
     <a href="https://discord.gg/XTun36fUcb" target="_blank" rel="noopener" class="game-discord" title="Join the Discord"><img src="img/icon-discord.png" alt="Discord"></a>
+  </div>
+
+  <div id="wharfLabels" class="wharf-labels hidden"></div>
+  <div id="wharfBar" class="wharf-bar hidden">
+    <div class="wharf-info">
+      <span class="wharf-title">Wharf <span class="wharf-beta">Beta</span></span>
+      <span class="wharf-status"><span class="wharf-dot" id="wharfDot"></span><span id="wharfStatus"></span></span>
+      <button type="button" class="wharf-link" id="wharfUnblockBtn" hidden></button>
+    </div>
+    <div class="wharf-emotes" id="wharfEmotes"></div>
+    <div class="wharf-say">
+      <button type="button" class="wharf-btn-s" id="wharfSayBtn">Say...</button>
+      <div class="wharf-phrases hidden" id="wharfPhrases"></div>
+    </div>
+    <button type="button" class="wharf-btn-s wharf-leave" id="wharfLeaveBtn">Leave</button>
+  </div>
+  <div id="wharfBlockPop" class="wharf-block-pop hidden">
+    <div class="wharf-block-text">Hide this player?</div>
+    <div class="wharf-block-row">
+      <button type="button" class="wharf-btn-s wharf-leave" id="wharfBlockYes">Block</button>
+      <button type="button" class="wharf-btn-s" id="wharfBlockNo">Cancel</button>
+    </div>
+  </div>
+
+  <div id="casinoPanel" class="casino-panel hidden" role="dialog" aria-label="Wager Wharf">
+    <div class="menu-header">
+      <div class="menu-title">WAGER <span id="casinoTitle">WHARF</span></div>
+      <button class="menu-close" id="casinoCloseBtn" title="Close">&times;</button>
+    </div>
+    <div class="casino-card">
+      <div class="cas-top">
+        <span>Cash <b id="casCash"></b></span>
+        <span>Net at the Wharf <b id="casNet"></b></span>
+      </div>
+      <div id="casinoBody"></div>
+      <div class="cas-foot">Winnings are yours to spend but never count toward lifetime earnings or the leaderboard.</div>
+    </div>
   </div>
 
   <div id="buildMenu" class="build-menu hidden">
@@ -238,6 +303,7 @@
   <script src="js/achievements.js"></script>
   <script src="js/sim.js"></script>
   <script src="js/player.js"></script>
+  <script src="js/look.js"></script>
   <script src="js/render.js"></script>
   <script src="js/ui.js"></script>
   <script src="js/touch.js"></script>
@@ -252,6 +318,13 @@
   <script src="js/tutorial.js"></script>
   <script src="js/bulkselect.js"></script>
   <script src="js/mainmenu.js"></script>
+  <script src="js/wardrobe.js"></script>
+  <script src="js/wharfmap.js"></script>
+  <script src="js/wharfart.js"></script>
+  <script src="js/wharf.js"></script>
+  <script src="js/mp.js"></script>
+  <script src="js/casino.js"></script>
+  <script src="js/dev.js"></script>
   <script src="js/main.js"></script>
 </body>
 </html>

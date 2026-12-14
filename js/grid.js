@@ -77,10 +77,10 @@ const BLOCK_DESCS = [
   "Sells fish that arrive by Belt, like a Seller, but adds a delivery bonus on top. Unlocks after 300 fish sold. Great for long-distance belt lines or secondary factory areas.",
   "Splits a single belt line into two, alternating items left and right each tick. Use it to feed two parallel processing lines evenly from one input.",
   "Routes fish to different belt exits based on size or rarity. Press E to switch mode, R to flip which side is the rare exit. Use it to send Rare fish to a Stamper and Common fish to a Washer automatically.",
-  "Holds up to 20 fish as a buffer. If the belt ahead jams, items wait here instead of backing up your whole line. Great for smoothing out uneven machine speeds. Press E to see what’s inside.",
+  "Holds up to 20 fish as a buffer. If the belt ahead jams, items wait here instead of backing up your whole line. Great for smoothing out uneven machine speeds. It only feeds a belt that points straight out of it. Press E to see what’s inside.",
   "Instantly sells any fish that arrives for a small flat fee, regardless of rarity. Never jams. Use it to handle overflow or discard fish that would clog your line. Press E to pick which rarities it accepts.",
   "Collects individual fish and bundles them into a single high-value crate worth more than selling them separately. Press E to set how many fish per box. Place before a Seller at the end of a line.",
-  "Reads how backed-up each connected belt is and automatically sends fish toward the least-jammed exit. Prevents one line from starving while another overflows. The blue circle marks the input side.",
+  "Splits one belt into up to three (front, right and left of its facing). Each fish takes the exit whose line is least backed up, and the router takes turns when they are equally free. Press E to switch exits off or change it to Overflow, which fills the front first. The blue circle marks the input side.",
   "Instantly moves fish to a linked Teleporter anywhere on the map. Press E near one to link it to another. Fish enter the first and exit the second in its facing direction. Bypasses long belt runs entirely. Unlocks once you have found 50 different fish.",
   "A home for your Axolotl pets. Place it anywhere and assign up to 3 axolotls from your Pets collection. They swim around inside. Press E to manage which pets live here.",
 ];
@@ -585,6 +585,9 @@ function makeCellState() {
     sortCategory: 'Rare',   // B_SORTER only - CATEGORY_NAMES entry routed to st.dir in rarity mode
     recycleRarities: [],   // B_RECYCLER only - CATEGORY_NAMES entries that get salvaged on sight
     packTarget: 5,          // B_PACKER only - fish count that triggers a bundle
+    routerMode: 'balance', // B_SMART_ROUTER only - 'balance' (least jammed exit) or 'overflow' (front first)
+    routerExits: [true, true, true], // B_SMART_ROUTER only - front, right, left
+    routerNext: 0,         // B_SMART_ROUTER only - which exit gets the next tie
     teleportTarget: null,   // B_TELEPORTER only - { c, r } of the linked destination, or null if unset/broken
     pondPets: [],           // B_POND only - array of pet uid numbers assigned to swim here
   };

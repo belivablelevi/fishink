@@ -36,6 +36,7 @@ function captureConfig(c, r) {
     dir: st.dir, sortMode: st.sortMode, sortThreshold: st.sortThreshold,
     sortCategory: st.sortCategory, recycleRarities: [...st.recycleRarities],
     packTarget: st.packTarget, level: st.level,
+    routerMode: st.routerMode, routerExits: st.routerExits ? [...st.routerExits] : [true, true, true],
     teleportTarget: st.teleportTarget ? { ...st.teleportTarget } : null,
   };
 }

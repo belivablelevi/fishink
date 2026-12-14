@@ -75,6 +75,15 @@ function queueCoalescedToast(key, label, amount, color) {
 // Single place that actually pays the player - every cash reward (sales,
 // recycling, Fish Index bonuses) routes through this so the bookkeeping
 // (cash, lifetimeEarned, toast, sfx) can't drift between call sites.
+// Share of a fish's sale that counts toward lifetime earnings. Fish from the
+// Wager Wharf games (js/casino.js) carry lifeFrac below 1 so gambling can
+// never lift the leaderboard; every caught fish counts in full.
+function fishLifeFrac(f) {
+  if (!f || f.lifeFrac == null) return 1;
+  const v = Number(f.lifeFrac);
+  return Number.isFinite(v) ? Math.max(0, Math.min(1, v)) : 1;
+}
+
 function awardCash(amount, msg, color, volMult = 1) {
   game.cash          += amount;
   game.lifetimeEarned += amount;
@@ -88,6 +97,8 @@ function awardCash(amount, msg, color, volMult = 1) {
 // same way. c/r null (no tile, e.g. UI actions) always plays at full volume.
 function distanceVolMult(c, r, range) {
   if (c == null || r == null) return 1;
+  // Away at the Wharf: the factory is out of earshot
+  if (typeof wharfActive === 'function' && wharfActive()) return 0;
   const dist = Math.hypot((c + 0.5) * TILE_SIZE - player.wx, (r + 0.5) * TILE_SIZE - player.wy);
   return Math.max(0, 1 - dist / range);
 }
@@ -312,7 +323,7 @@ let saveAccum = 0;
 
 function simUpdate(dt) {
   game.time   += dt;
-  game.dayTime = game.time % DAY_CYCLE_SECONDS;
+  game.dayTime = (game.time + (game.devDayShift || 0)) % DAY_CYCLE_SECONDS;   // devDayShift: localhost dev.time() only
 
   checkAchievements();
   maybeShowUpgradeTip();
@@ -398,15 +409,20 @@ function simUpdate(dt) {
   for (const key of blockIndex.packers) {
     const c = key & REG_MASK, r = key >> REG_SHIFT;
     const st = cellState[r][c];
+    if (st.bypassFlash > 0) st.bypassFlash = Math.max(0, st.bypassFlash - dt);
     if (!st.processing) continue;
     st.timer -= dt;
     if (st.timer <= 0) {
       st.processing = false;
-      const bundleValue = st.carrying.reduce((s, f) => s + f.value, 0) * 1.5 * machineValueMult(st.level || 0);
+      const rawValue = st.carrying.reduce((s, f) => s + f.value, 0);
+      const bundleValue = rawValue * 1.5 * machineValueMult(st.level || 0);
+      // A bundle counts toward lifetime as much as the fish inside it did
+      const lifeFrac = rawValue > 0 ? st.carrying.reduce((s, f) => s + f.value * fishLifeFrac(f), 0) / rawValue : 1;
       st.item = { species: `${st.carrying.length}-Fish Bundle`, category: 'Bundle', size: 'Bundle',
                   value: Math.round(bundleValue * 10) / 10, color: '#e8a030', sx: 0, sy: 0,
                   mults: ['Washer', 'Icer', 'Smoker', 'Stamper'],
                   wigglePhase: 0, isBundle: true, count: st.carrying.length };
+      if (lifeFrac < 1) st.item.lifeFrac = lifeFrac;
       st.carrying = [];
       st.flashAnim = game.time + 0.5;
     }
@@ -451,11 +467,7 @@ function nextCellFor(c, r, id, st, fish) {
     // jam clears (or reappears) while it's still riding across this cell.
     if (st.routeLockedFor !== fish) {
       st.routeLockedFor = fish;
-      st.routeDir = st.dir;
-      for (const cand of [st.dir, (st.dir + 1) % 4, (st.dir + 3) % 4]) {
-        const d = BELT_DIRS[cand];
-        if (cellAcceptsItem(c + d.dx, r + d.dy, blockAt(c + d.dx, r + d.dy))) { st.routeDir = cand; break; }
-      }
+      st.routeDir = routerChoose(c, r, st, fish);
       st.routeSetAt = game.time;
     }
     dirIdx = st.routeDir;
@@ -464,6 +476,84 @@ function nextCellFor(c, r, id, st, fish) {
   _nextCell.nc = c + dir.dx;
   _nextCell.nr = r + dir.dy;
   return _nextCell;
+}
+
+// ─── Smart Router ────────────────────────────────────────────────────────────
+// Up to three exits: front, right and left of its facing (the back is the
+// input side). Per router the player can switch exits off and pick a mode:
+//   balance  - send each fish down the exit whose line is the least backed up,
+//              and take turns when they are equally free (the default)
+//   overflow - fill the front exit first, use the sides only while it is full
+// A belt that points back into the router is never an exit, so a fish cannot
+// be handed to something that would carry it straight back.
+
+const ROUTER_LOOKAHEAD = 6; // tiles of downstream line that count toward "how jammed"
+const ROUTER_FULL = 0.6;    // overflow mode: a line this backed up counts as full
+
+// Blocks that can ever take a fish from a belt
+function routerIsDestination(nb) {
+  return nb === B_SELLER || nb === B_DRONE_DELIVERY || nb === B_CRATE
+      || IS_TRANSPORT(nb) || IS_MACHINE(nb) || IS_PACKER(nb);
+}
+
+// 0 = clear, 1 = jammed: how backed up the line that starts at (nc, nr) is,
+// looking along the belts for a few tiles and then at what they end in. A fish
+// that is just riding along only counts a little; one held at the end of its
+// tile (progress stuck near the edge) is a queue, and counts in full. So a line
+// that is busy but flowing reads as clear, and only a real jam reads as full.
+function routerLineLoad(nc, nr) {
+  let c = nc, r = nr, used = 0, slots = 0;
+  for (let i = 0; i < ROUTER_LOOKAHEAD; i++) {
+    const b = blockAt(c, r);
+    if (b === B_NONE) { used += 1; slots += 1; break; }   // a belt into nothing never clears
+    const s = stateAt(c, r);
+    if (!IS_TRANSPORT(b)) {
+      let end = 0;
+      if (b === B_CRATE) end = s.carrying.length / CRATE_CAPACITY;
+      else if (IS_MACHINE(b)) end = (s.inputItem || s.processing || s.item) ? 1 : 0;
+      else if (IS_PACKER(b)) end = (s.processing || s.item) ? 1 : 0.5 * s.carrying.length / (s.packTarget || 5);
+      used += end; slots += 1;
+      break;
+    }
+    const cap = b === B_BELT2 ? 2 : 1;
+    for (const f of [s.item, s.item2]) if (f) used += (f.progress || 0) >= 0.85 ? 1 : 0.25;
+    slots += cap;
+    const d = BELT_DIRS[s.dir || 0];
+    c += d.dx; r += d.dy;
+  }
+  return slots ? Math.min(1, used / slots) : 0;
+}
+
+// Which side a fish should leave by: a BELT_DIRS index.
+function routerChoose(c, r, st, fish) {
+  const dirs = [st.dir, (st.dir + 1) % 4, (st.dir + 3) % 4]; // front, right, left
+  const exits = st.routerExits || [true, true, true];
+  const overflow = st.routerMode === 'overflow';
+  const start = overflow ? 0 : (st.routerNext || 0) % 3;
+  let best = -1, bestScore = Infinity;
+  for (let k = 0; k < 3; k++) {
+    const e = (start + k) % 3;
+    if (exits[e] === false) continue;
+    const d = BELT_DIRS[dirs[e]];
+    const nc = c + d.dx, nr = r + d.dy, nb = blockAt(nc, nr);
+    if (!routerIsDestination(nb)) continue;
+    if (nb !== B_TELEPORTER && IS_TRANSPORT(nb) && !transportLeadsAwayFrom(nc, nr, c, r)) continue;
+    const load = routerLineLoad(nc, nr);
+    if (overflow) {
+      // The front is "full" only once its line has really backed up, not just
+      // because the fish ahead is still crossing its first tile.
+      if (load < ROUTER_FULL) { best = e; break; }
+      if (load < bestScore - 1e-9) { best = e; bestScore = load; }  // all backed up: the clearest one
+      continue;
+    }
+    // An exit whose first tile is taken right now counts a little extra, which
+    // is what makes equally free exits alternate
+    const score = load + (cellAcceptsItem(nc, nr, nb, fish) ? 0 : 0.3);
+    if (score < bestScore - 1e-9) { best = e; bestScore = score; }
+  }
+  if (best < 0) return st.dir;     // nothing connected: wait at the front like before
+  st.routerNext = (best + 1) % 3;
+  return dirs[best];
 }
 
 // Persistent scratch arrays for updateBeltFish - refilled each frame with
@@ -503,8 +593,8 @@ function updateBeltFish(dt) {
 function stepBeltCell(packed, dt) {
   const c  = (packed >> 16) & REG_MASK;
   const r  =  packed >>> (16 + REG_SHIFT);
-  const nc = (packed & 255) - 1;
-  const nr = ((packed >> 8) & 255) - 1;
+  let nc = (packed & 255) - 1;
+  let nr = ((packed >> 8) & 255) - 1;
   const id = blockAt(c, r);
   const st = stateAt(c, r);
   if (!st.item) return;
@@ -551,8 +641,18 @@ function stepBeltCell(packed, dt) {
     return;
   }
 
-  const nb = blockAt(nc, nr);
-  const blocked = !cellAcceptsItem(nc, nr, nb);
+  let nb = blockAt(nc, nr);
+  let blocked = !cellAcceptsItem(nc, nr, nb, st.item);
+
+  // A router does not make a fish wait at an exit that has filled up since it
+  // chose it: every so often it looks again, and may send it another way.
+  if (blocked && id === B_SMART_ROUTER && game.time - (st.routeSetAt || 0) > 0.25) {
+    st.routeLockedFor = null;
+    const next = nextCellFor(c, r, id, st, fish);
+    nc = next.nc; nr = next.nr;
+    nb = blockAt(nc, nr);
+    blocked = !cellAcceptsItem(nc, nr, nb, st.item);
+  }
 
   const beltSpeed = effectiveBeltSpeed();
   if (blocked) {
@@ -602,7 +702,7 @@ function stepSecondFish(st, dt) {
   f2.progress = Math.max(0, Math.min(f2.progress + dt * effectiveBeltSpeed(), (st.item.progress || 0) - EXPRESS_GAP));
 }
 
-function cellAcceptsItem(nc, nr, nb) {
+function cellAcceptsItem(nc, nr, nb, item) {
   // A belt with nothing past it has nowhere to put the item - queue it at the
   // edge like any other blocked hand-off, instead of silently destroying it.
   if (nb === B_NONE)           return false;
@@ -611,7 +711,12 @@ function cellAcceptsItem(nc, nr, nb) {
   if (nb === B_CRATE)          return stateAt(nc, nr).carrying.length < CRATE_CAPACITY;
   if (IS_TRANSPORT(nb))        return transportHasRoom(nc, nr, nb);
   if (IS_MACHINE(nb))          { const s = stateAt(nc, nr); return !s.inputItem && !s.processing && !s.item; }
-  if (IS_PACKER(nb))           { const s = stateAt(nc, nr); return s.carrying.length < s.packTarget && !s.processing && !s.item; }
+  if (IS_PACKER(nb)) {
+    const s = stateAt(nc, nr);
+    // A finished bundle is never packed again (see transferItem), it only slips past
+    if (item && item.isBundle) return !s.processing && !s.item;
+    return s.carrying.length < s.packTarget && !s.processing && !s.item;
+  }
   return false;
 }
 
@@ -665,6 +770,17 @@ function transferItem(c, r, st, nc, nr, nb) {
   }
   if (IS_PACKER(nb)) {
     const nst = stateAt(nc, nr);
+    // Packing a bundle into another bundle would multiply its value by 1.5 on
+    // every lap of a loop. Bundles slip past a Packer untouched, like a fish
+    // that a processing machine has already handled.
+    if (st.item.isBundle) {
+      if (!nst.processing && !nst.item) {
+        nst.bypassFlash = 0.45;
+        nst.item = st.item;
+        st.item = null;
+      }
+      return;
+    }
     if (nst.carrying.length < nst.packTarget && !nst.processing && !nst.item) {
       nst.carrying.push(st.item);
       st.item = null;
@@ -681,7 +797,7 @@ function sellFish(fish, c, r) {
   const earned = Math.round(fish.value * effectiveSellMult() * researchSellMult() * comboMult * 10) / 10;
   game.fishSold += fish.count || 1;
   game.cash          += earned;
-  game.lifetimeEarned += earned;
+  game.lifetimeEarned += earned * fishLifeFrac(fish);
   cashGuard.grant(earned);
   sfxCoin(distanceVolMult(c, r, SELL_SFX_RANGE));
   // Combos are notable enough to call out on their own line; plain sells
@@ -706,7 +822,7 @@ function recycleFish(fish, c, r) {
   const payout = RECYCLE_FLAT_PAYOUT * machineValueMult(stateAt(c, r).level || 0);
   game.fishSold += fish.count || 1;
   game.cash          += payout;
-  game.lifetimeEarned += payout;
+  game.lifetimeEarned += payout * fishLifeFrac(fish);
   cashGuard.grant(payout);
   queueCoalescedToast('recycled', 'Recycled', payout, '#9aa0a8');
   sfxCoin(distanceVolMult(c, r, SELL_SFX_RANGE));
@@ -719,7 +835,7 @@ function droneSellFish(fish, c, r) {
   const earned = Math.round(fish.value * effectiveSellMult() * researchSellMult() * comboMult * effectiveDroneDeliveryBonus() * levelBonus * 10) / 10;
   game.fishSold += fish.count || 1;
   game.cash          += earned;
-  game.lifetimeEarned += earned;
+  game.lifetimeEarned += earned * fishLifeFrac(fish);
   cashGuard.grant(earned);
   sfxCoin(distanceVolMult(c, r, SELL_SFX_RANGE));
   // Same flood guard as sellFish: a wall of delivery drones can sell several
@@ -785,7 +901,8 @@ function tickMachineOutput() {
     if (!outItem || st.processing) continue;
     // Try to push to an adjacent belt (Splitter/Sorter/Recycler included), seller,
     // drone-delivery, or crate
-    for (const {dc, dr} of PUSH_DIRS) {
+    for (let di = 0; di < 4; di++) {
+      const { dc, dr } = PUSH_DIRS[di];   // PUSH_DIRS follows BELT_DIRS, so di is also the belt direction index
       const nc = c + dc, nr = r + dr;
       const nb = blockAt(nc, nr);
       const isSell = nb === B_SELLER || nb === B_DRONE_DELIVERY;
@@ -796,7 +913,10 @@ function tickMachineOutput() {
       if (isSell) { if (IS_CRATE(id)) st.carrying.shift(); else st.item = null; }
       if (IS_TRANSPORT(nb)) {
         const nst = stateAt(nc, nr);
-        if (transportHasRoom(nc, nr, nb) && transportLeadsAwayFrom(nc, nr, c, r)) { outItem.progress = 0; putOnTransport(nst, outItem); pushed = true; }
+        // A Storage Crate only feeds a belt that points straight out of it, so a
+        // belt running past its side no longer siphons fish off it.
+        const leadsOut = id === B_CRATE && nb !== B_TELEPORTER ? (nst.dir || 0) === di : transportLeadsAwayFrom(nc, nr, c, r);
+        if (transportHasRoom(nc, nr, nb) && leadsOut) { outItem.progress = 0; nst.inDir = di; putOnTransport(nst, outItem); pushed = true; }
       } else if (nb === B_SELLER) { sellFish(outItem, nc, nr); pushed = true; }
       else if (nb === B_DRONE_DELIVERY) { droneSellFish(outItem, nc, nr); pushed = true; }
       else if (nb === B_CRATE) {
@@ -1076,6 +1196,14 @@ function movePickUpBlock(c, r) {
     dir:    st ? st.dir : 0,
     level:  st ? (st.level || 0) : 0,
     config: typeof captureConfig === 'function' ? (captureConfig(c, r) || {}) : {},
+    // What the block is holding right now (fish in a crate or Packer, a fish
+    // on a belt or mid-process, pets in a pond). It travels with the block;
+    // removeBlock() would otherwise throw it all away.
+    live: st ? {
+      item: st.item, item2: st.item2, inputItem: st.inputItem,
+      carrying: st.carrying, processing: st.processing, timer: st.timer,
+      altOut: st.altOut, pondPets: st.pondPets,
+    } : null,
   };
   // Remove silently - no cash change here; cost is recovered if move is cancelled
   removeBlock(c, r);
@@ -1139,6 +1267,7 @@ function buyAndPlace(id, c, r, dir, silent = false) {
     const st = stateAt(c, r);
     if (st && pm.level) { st.level = pm.level; game.maxMachineLevel = Math.max(game.maxMachineLevel, pm.level); }
     if (typeof attachConfigToLastPlaced === 'function') attachConfigToLastPlaced({ ...pm.config, dir, level: pm.level });
+    if (st && pm.live) Object.assign(st, pm.live);
     if (!silent) sfxPlace();
     notifyPlaced(id, c, r, dir, 0);
     saveGame();

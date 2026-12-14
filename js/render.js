@@ -141,6 +141,19 @@ function draw(ctx, canvas, dt) {
   ctx.scale(ZOOM, ZOOM);
   const vw = cw / ZOOM, vh = ch / ZOOM;
 
+  // The Wharf (js/wharf.js) is its own scene; the factory keeps running unseen
+  if (typeof wharfActive === 'function' && wharfActive()) {
+    drawWharf(ctx, vw, vh);
+    ctx.restore();
+    drawDayNightOverlay(ctx, canvas);   // the same day and night as the island
+    drawWharfLights(ctx);               // lamps and windows shine through it
+    drawWharfOverlay(ctx);
+    drawHUD(ctx, canvas, dt);
+    drawRareFlash(ctx, canvas, dt);
+    drawToasts(ctx, canvas, dt);
+    return;
+  }
+
   const c0 = Math.max(0, Math.floor(cam.x / TILE_SIZE));
   const r0 = Math.max(0, Math.floor(cam.y / TILE_SIZE));
   const c1 = Math.min(WORLD_COLS - 1, Math.ceil((cam.x + vw) / TILE_SIZE));
@@ -483,6 +496,10 @@ function tooltipModel(id, c, r) {
     m.stats.push(st.sortMode === 'size'
       ? `Mode: by size (${SIZES[st.sortThreshold].name})`
       : `Mode: by rarity (${st.sortCategory})`);
+  }
+  if (id === B_SMART_ROUTER) {
+    const ex = st.routerExits || [true, true, true];
+    m.stats.push(`Mode: ${st.routerMode === 'overflow' ? 'overflow' : 'balance'}, ${ex.filter(v => v !== false).length} exits`);
   }
   if (IS_CRATE(id)) m.stats.push(`Holding ${st.carrying.length}/20`);
   if (IS_PACKER(id)) m.stats.push(`Packing ${st.carrying.length}/${st.packTarget}`);
@@ -947,6 +964,16 @@ function drawBlock(ctx, id, sx, sy, c, r, forceDir) {
       ctx.restore();
     } else {
       drawSmartRouterIcon(ctx, sx + S / 2, sy + S / 2, dirIdx, S);
+    }
+    // A bar across the edge of any exit that has been switched off
+    if (st && st.routerExits) {
+      ctx.fillStyle = '#c0392b';
+      [dirIdx, (dirIdx + 1) % 4, (dirIdx + 3) % 4].forEach((d, i) => {
+        if (st.routerExits[i] !== false) return;
+        const v = BELT_DIRS[d], w = S * 0.5, t = 3;
+        const mx = sx + S / 2 + v.dx * (S / 2 - t / 2), my = sy + S / 2 + v.dy * (S / 2 - t / 2);
+        if (v.dx) ctx.fillRect(mx - t / 2, my - w / 2, t, w); else ctx.fillRect(mx - w / 2, my - t / 2, w, t);
+      });
     }
 
   } else if (IS_PACKER(id)) {
@@ -2464,110 +2491,13 @@ function drawPlayer(ctx) {
 
   if (player.inBoat) { drawPlayerBoat(ctx, px, py); return; }
 
-  // Continuous stride: phase advances smoothly while moving (set in
-  // updatePlayer), and walkAmp eases toward 0 on stopping so the motion fades
-  // out instead of snapping back to a neutral pose.
-  const swing   = Math.sin(player.walkPhase) * player.walkAmp;
-  const bob     = Math.abs(Math.sin(player.walkPhase)) * player.walkAmp * 1.2;
-  const legSwing = swing * 2.0;
-  const armSwing = swing * 1.4;
-  const legLift  = Math.max(0, Math.sin(player.walkPhase)) * player.walkAmp; // forward leg lifts slightly off the ground
-  const legLiftB = Math.max(0, -Math.sin(player.walkPhase)) * player.walkAmp;
-
-  // Shadow - shrinks a touch on the lift to sell the foot leaving the ground
-  ctx.fillStyle = 'rgba(0,0,0,0.22)';
-  ctx.beginPath();
-  ctx.ellipse(px, py + 10, 8 - player.walkAmp * 0.6, 3, 0, 0, Math.PI * 2);
-  ctx.fill();
-
-  // Legs - rubber fishing boots (dark olive body, mustard cuff, darker sole),
-  // swung from a hip pivot so each leg actually rotates forward/back rather
-  // than just stretching in place.
-  function drawLeg(hipX, angle, lift) {
-    ctx.save();
-    ctx.translate(hipX, py + 1 + bob);
-    ctx.rotate(angle * 0.06);
-    ctx.fillStyle = '#3e4a28';
-    ctx.fillRect(-2, -lift, 4, 8);
-    ctx.fillStyle = '#7a8a3a';
-    ctx.fillRect(-2, -lift, 4, 2);
-    ctx.fillStyle = '#1f1f14';
-    ctx.fillRect(-2, 6 - lift, 4, 2);
-    ctx.restore();
-  }
-  drawLeg(px - 4, legSwing, legLift);
-  drawLeg(px + 4, -legSwing, legLiftB);
-
-  // Body - teal shirt with a khaki fishing vest + chest pockets over top
-  ctx.fillStyle = '#2a1808';
-  ctx.fillRect(px - 7, py - 14 + bob - 1, 14, 16);
-  ctx.fillStyle = '#2a6a78';
-  ctx.fillRect(px - 6, py - 14 + bob,    12, 14);
-  ctx.fillStyle = '#a8916a';
-  ctx.fillRect(px - 6, py - 14 + bob,    12, 14 - 3);
-  ctx.fillStyle = '#8a7550';
-  ctx.fillRect(px - 5, py - 11 + bob,  3, 3);
-  ctx.fillRect(px + 2, py - 11 + bob,  3, 3);
-
-  // Arms - teal sleeves with rolled khaki cuffs, skin below, rotated from the
-  // shoulder. Walking uses a subtle swing; casting locks into a fixed
-  // two-handed grip-the-rod pose instead of just hanging dead at the sides.
-  function drawArm(shoulderX, rot) {
-    ctx.save();
-    ctx.translate(shoulderX, py - 12 + bob);
-    ctx.rotate(rot);
-    ctx.fillStyle = '#2a6a78';
-    ctx.fillRect(-1.5, 0, 3, 4);
-    ctx.fillStyle = '#f0c880';
-    ctx.fillRect(-1.5, 4, 3, 4);
-    ctx.restore();
-  }
-  if (manualCast.active) {
-    const rodSide = player.facing === 'left' ? -1 : 1;
-    const castShoulderX = px + 7.5 * rodSide;
-    const castShoulderY = py - 12 + bob;
-    const rot = -2.0 * rodSide;
-    drawArm(castShoulderX, rot);
-    drawArm(px - 7.5 * rodSide, -0.8 * rodSide);
-    // Hand (forearm tip, local point (0,8)) in world space, plus the
-    // shoulder→hand direction - drawFishingRod anchors the rod sprite here
-    // instead of re-deriving its own facing-based offset.
-    const hdx = -8 * Math.sin(rot), hdy = 8 * Math.cos(rot);
-    playerRodHand = {
-      x: castShoulderX + hdx, y: castShoulderY + hdy,
-      dirX: hdx, dirY: hdy,
-    };
-  } else {
-    drawArm(px - 7.5, armSwing * 0.3);
-    drawArm(px + 7.5, -armSwing * 0.3);
-    playerRodHand = null;
-  }
-
-  // Head outline + skin
-  ctx.fillStyle = '#2a1808';
-  ctx.fillRect(px - 5, py - 23 + bob - 1, 10, 10);
-  ctx.fillStyle = '#f0d090';
-  ctx.fillRect(px - 4, py - 22 + bob,      8,  8);
-
-  // Eyes
-  ctx.fillStyle = '#1a1a2a';
-  if      (player.facing === 'right') { ctx.fillRect(px + 2, py - 20 + bob, 2, 2); }
-  else if (player.facing === 'left')  { ctx.fillRect(px - 4, py - 20 + bob, 2, 2); }
-  else if (player.facing === 'up')    {
-    ctx.fillRect(px - 2, py - 21 + bob, 2, 2);
-    ctx.fillRect(px + 1, py - 21 + bob, 2, 2);
-  } else {
-    ctx.fillRect(px - 2, py - 19 + bob, 2, 2);
-    ctx.fillRect(px + 1, py - 19 + bob, 2, 2);
-  }
-
-  // Hat - wide-brim khaki bucket hat with a dark band
-  ctx.fillStyle = '#8a7550';
-  ctx.fillRect(px - 6, py - 25 + bob, 12, 2);
-  ctx.fillStyle = '#a8916a';
-  ctx.fillRect(px - 4, py - 28 + bob,  8, 4);
-  ctx.fillStyle = '#6e5c3e';
-  ctx.fillRect(px - 4, py - 25 + bob,  8, 1.5);
+  // The blocky fisher in the player's own look (js/look.js). walkPhase advances
+  // smoothly while moving and walkAmp eases back to 0 on stopping, so the
+  // stride fades out instead of snapping to a neutral pose.
+  const hand = drawCharacter(ctx, playerLook, px, py, player.facing, {
+    state: manualCast.active ? 'cast' : 'walk', phase: player.walkPhase, amp: player.walkAmp,
+  });
+  playerRodHand = hand;
 }
 
 // ─── HUD ─────────────────────────────────────────────────────────────────────
@@ -2933,7 +2863,7 @@ function drawBoatHull(ctx, screenX, screenY, angle) {
     screenX - S * 0.5, screenY - S * 0.5, S, S);
 }
 
-// Renders the player as a top-down boat with their bucket hat visible inside.
+// Renders the player as a top-down boat with their hat (or hair) visible inside.
 function drawPlayerBoat(ctx, px, py) {
   const angle = player.boatAngle;
   const S = TILE_SIZE;
@@ -2971,12 +2901,16 @@ function drawPlayerBoat(ctx, px, py) {
   const hatX = px - Math.cos(angle) * S * 0.1;
   const hatY = py - Math.sin(angle) * S * 0.1;
 
-  ctx.fillStyle = '#8a7550'; // brim
-  ctx.beginPath(); ctx.arc(hatX, hatY, 6, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = '#a8916a'; // crown top
-  ctx.beginPath(); ctx.arc(hatX, hatY, 3.8, 0, Math.PI * 2); ctx.fill();
-  ctx.strokeStyle = '#6e5c3e'; ctx.lineWidth = 1; // band
-  ctx.beginPath(); ctx.arc(hatX, hatY, 5, 0, Math.PI * 2); ctx.stroke();
+  const [brim, crown] = lookTopColors(playerLook);
+  const hasHat = playerLook.hat !== 'none';
+  ctx.fillStyle = brim;
+  ctx.beginPath(); ctx.arc(hatX, hatY, hasHat ? 6 : 4.5, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = crown;
+  ctx.beginPath(); ctx.arc(hatX, hatY, hasHat ? 3.8 : 3.2, 0, Math.PI * 2); ctx.fill();
+  if (hasHat) {
+    ctx.strokeStyle = 'rgba(0,0,0,0.25)'; ctx.lineWidth = 1; // band
+    ctx.beginPath(); ctx.arc(hatX, hatY, 5, 0, Math.PI * 2); ctx.stroke();
+  }
 }
 
 // ─── Frog pets ────────────────────────────────────────────────────────────────

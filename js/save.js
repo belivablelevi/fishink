@@ -65,12 +65,17 @@ function serializeGame() {
     islandChests: game.islandChests || {},
     chestIncomeBonus: game.chestIncomeBonus || 0,
     islandLevel: game.islandLevel || 0,
+    look: playerLook,
+    casino: game.casino || null,
     savedAt: new Date().toISOString(),
   };
 }
 
 function deserializeGame(data) {
+  applySavedLook(data.look);
   Object.assign(game, data.game);
+  // Wager Wharf results (js/casino.js): cooldowns, flip count, net
+  game.casino = data.casino && typeof data.casino === 'object' ? data.casino : null;
   game.fishIndex = new Set(data.game.fishIndex);
   game.fishIndexBonuses = new Set(data.game.fishIndexBonuses);
   game.unlockedAchievements = new Set(data.game.unlockedAchievements || []);

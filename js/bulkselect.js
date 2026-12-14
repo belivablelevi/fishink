@@ -142,7 +142,7 @@ function _screenToTile(sx, sy) {
 }
 
 // Block types that have shareable config
-const _BULK_EDITABLE = new Set([B_SORTER, B_RECYCLER, B_PACKER]);
+const _BULK_EDITABLE = new Set([B_SORTER, B_RECYCLER, B_PACKER, B_SMART_ROUTER]);
 
 // ── Selection finalization ────────────────────────────────────────────────────
 
@@ -198,6 +198,8 @@ function _initBcFromSelection() {
     _bc = { recycleRarities: [...(st.recycleRarities || [])] };
   } else if (id === B_PACKER) {
     _bc = { packTarget: st.packTarget || 5 };
+  } else if (id === B_SMART_ROUTER) {
+    _bc = { routerMode: st.routerMode === 'overflow' ? 'overflow' : 'balance', routerExits: (st.routerExits || [true, true, true]).slice() };
   }
 }
 
@@ -321,6 +323,20 @@ function _buildCfgHTML(id) {
       `}
     `;
   }
+  if (id === B_SMART_ROUTER) {
+    const ex = _bc.routerExits || [true, true, true];
+    return `
+      <div class="bs-row-label">Mode</div>
+      <div class="bs-toggle-row">
+        <button class="bs-toggle${_bc.routerMode !== 'overflow' ? ' active' : ''}" data-rmode="balance">Balance</button>
+        <button class="bs-toggle${_bc.routerMode === 'overflow' ? ' active' : ''}" data-rmode="overflow">Overflow</button>
+      </div>
+      <div class="bs-row-label" style="margin-top:12px">Exits <span class="bs-row-hint">relative to facing</span></div>
+      <div class="bs-toggle-row">
+        ${['Front', 'Right', 'Left'].map((n, i) => `<button class="bs-toggle${ex[i] !== false ? ' active' : ''}" data-rexit="${i}">${n}</button>`).join('')}
+      </div>
+    `;
+  }
   if (id === B_RECYCLER) {
     const sel = _bc.recycleRarities || [];
     return `
@@ -361,6 +377,16 @@ function _wireCfg() {
       if (i === -1) _bc.recycleRarities.push(cat); else _bc.recycleRarities.splice(i, 1);
       _renderPanel();
     }));
+  } else if (id === B_SMART_ROUTER) {
+    _bsPanel.querySelectorAll('[data-rmode]').forEach(b => b.addEventListener('click', () => {
+      _bc.routerMode = b.dataset.rmode; _renderPanel();
+    }));
+    _bsPanel.querySelectorAll('[data-rexit]').forEach(b => b.addEventListener('click', () => {
+      const i = Number(b.dataset.rexit), cur = _bc.routerExits.slice();
+      cur[i] = cur[i] === false;
+      if (cur.every(v => v === false)) return;   // at least one exit stays on
+      _bc.routerExits = cur; _renderPanel();
+    }));
   } else if (id === B_PACKER) {
     _bsPanel.querySelectorAll('[data-target]').forEach(b => b.addEventListener('click', () => {
       _bc.packTarget = Number(b.dataset.target); _renderPanel();
@@ -393,6 +419,9 @@ function _applyConfig() {
       st.recycleRarities = [..._bc.recycleRarities];
     } else if (id === B_PACKER) {
       st.packTarget = _bc.packTarget;
+    } else if (id === B_SMART_ROUTER) {
+      st.routerMode  = _bc.routerMode;
+      st.routerExits = _bc.routerExits.slice();
     }
   }
   saveGame();

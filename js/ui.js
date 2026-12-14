@@ -1185,6 +1185,12 @@ function renderStatsPanel() {
     ['Fish Index discovered', `${game.fishIndex.size} / ${FISH.length}`],
     ['Achievements unlocked', `${game.unlockedAchievements.size} / ${ACHIEVEMENTS.length}`],
   ];
+  // Wager Wharf results, once you have played. Never part of lifetime earnings.
+  const cas = game.casino;
+  if (cas && cas.played > 0) {
+    rows.push(['Wager Wharf rounds', cas.played]);
+    rows.push(['Wager Wharf net', `${cas.net >= 0 ? '+' : '-'}$${formatMoney(Math.abs(cas.net || 0))}`]);
+  }
   for (const [label, value] of rows) {
     const row = document.createElement('div');
     row.className = 'upgrade-row';
@@ -1409,6 +1415,7 @@ function renderBlockPopup() {
   const { kind, c, r } = blockPopup;
   if (kind === 'machine')        renderMachinePopupContent(c, r);
   else if (kind === 'sorter')    renderSorterPopupContent(c, r);
+  else if (kind === 'router')    renderRouterPopupContent(c, r);
   else if (kind === 'crate')     renderCratePopupContent(c, r);
   else if (kind === 'recycler')  renderRecyclerPopupContent(c, r);
   else if (kind === 'packer')    renderPackerPopupContent(c, r);
@@ -1568,6 +1575,47 @@ function renderSorterPopupContent(c, r) {
   blockPopupEl.querySelectorAll('[data-cat]').forEach(btn => {
     btn.addEventListener('click', () => {
       stateAt(c, r).sortCategory = btn.dataset.cat;
+      renderBlockPopup();
+    });
+  });
+}
+
+function renderRouterPopupContent(c, r) {
+  if (blockAt(c, r) !== B_SMART_ROUTER) { closeBlockPopup(); return; }
+  const st    = stateAt(c, r);
+  const mode  = st.routerMode === 'overflow' ? 'overflow' : 'balance';
+  const exits = st.routerExits || [true, true, true];
+  const names = ['Front', 'Right', 'Left'];
+
+  blockPopupEl.innerHTML = `
+    <div class="mp-header">
+      <div class="mp-name">Smart Router</div>
+      <button class="mp-close">&times;</button>
+    </div>
+    <div class="mp-size-row">
+      <button class="mp-size-btn ${mode === 'balance'  ? 'active' : ''}" data-mode="balance">Balance</button>
+      <button class="mp-size-btn ${mode === 'overflow' ? 'active' : ''}" data-mode="overflow">Overflow</button>
+    </div>
+    <div class="mp-effect">${mode === 'balance'
+      ? 'Each fish takes the exit whose line is least backed up. Equally free exits take turns.'
+      : 'Fish take the front exit. The sides are only used while the front is full.'}</div>
+    <div class="mp-size-row">
+      ${names.map((n, i) => `<button class="mp-size-btn ${exits[i] !== false ? 'active' : ''}" data-exit="${i}">${n}</button>`).join('')}
+    </div>
+    <div class="mp-effect">Exits shown lit are in use. Front, right and left are relative to the way the router faces.</div>
+  `;
+  blockPopupEl.querySelector('.mp-close').addEventListener('click', closeBlockPopup);
+  blockPopupEl.querySelectorAll('[data-mode]').forEach(btn => {
+    btn.addEventListener('click', () => { stateAt(c, r).routerMode = btn.dataset.mode; renderBlockPopup(); });
+  });
+  blockPopupEl.querySelectorAll('[data-exit]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const s2 = stateAt(c, r);
+      const cur = (s2.routerExits || [true, true, true]).slice();
+      const i = Number(btn.dataset.exit);
+      cur[i] = cur[i] === false;
+      if (cur.every(v => v === false)) return;   // at least one exit stays on
+      s2.routerExits = cur;
       renderBlockPopup();
     });
   });
@@ -1753,6 +1801,7 @@ function updateBlockPopupLive() {
   const id = kind === 'worker_dock' ? B_NONE : blockAt(c, r);
   const stillValid = kind === 'machine'     ? IS_UPGRADABLE(id)
                     : kind === 'sorter'     ? id === B_SORTER
+                    : kind === 'router'     ? id === B_SMART_ROUTER
                     : kind === 'crate'      ? id === B_CRATE
                     : kind === 'recycler'   ? id === B_RECYCLER
                     : kind === 'packer'     ? IS_PACKER(id)
