@@ -24,12 +24,12 @@ for a casual feedback-gathering demo, not an oversight. Closing this gap
 later would mean adding real Supabase Auth accounts and scoping the
 `insert`/`update` policies to `auth.uid()`.
 
-The `players` table (used by `js/cloud.js` for the New Player / Sign In flow
-and, as of the Google Sign-In addition below, Google-linked accounts) has the
-same tradeoff for its recovery-code path, but isn't defined in `schema.sql`
-above - it was created directly in the Supabase dashboard and never checked
-into source. Pull its current definition from Database > Tables before
-changing anything on it.
+The `players` table (cloud saves and accounts) is not defined in `schema.sql`
+above: it was created directly in the Supabase dashboard. Run
+`leaderboard/lock_cloud_saves.sql` to close it to the public key. After that the
+game reaches saves only through the functions in that file, which check the
+recovery code or the Google session. It replaces step 4 of the Google migration
+below.
 
 ## Google Sign-In setup
 

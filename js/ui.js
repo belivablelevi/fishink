@@ -175,7 +175,7 @@ const restartBtn = document.getElementById('restartGameBtn');
   });
 
   document.getElementById('cloudSignOutBtn')?.addEventListener('click', () => {
-    if (!confirm('Sign out? Your local save stays on this device.')) return;
+    if (!confirm('Sign out? Your progress stays in your account and is removed from this device.')) return;
     if (typeof cloudSignOut === 'function') cloudSignOut();
   });
 

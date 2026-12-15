@@ -146,6 +146,7 @@ function showSignUp(card, done) {
     <button id="ssBtnGoogle" class="start-screen-btn">Continue with Google</button>
     <button id="ssBtnGuest" class="start-screen-btn-ghost start-screen-btn-small">Sign Up Without Leaderboard</button>
     <div class="start-screen-hint">No account: progress saves on this device only, with no cloud backup and no leaderboard.</div>
+    <div class="start-screen-hint">By signing up you agree to the <a href="terms.html" target="_blank" rel="noopener">Terms</a> and <a href="privacy.html" target="_blank" rel="noopener">Privacy Policy</a>.</div>
   `;
   card.querySelector('#ssBtnBack').addEventListener('click', () => showAccountChoice(card, done));
   _wireGoogleButton(card, '#ssBtnGoogle');

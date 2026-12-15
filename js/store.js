@@ -178,6 +178,16 @@ function renderShop() {
     _shopCosmeticCards(SHOP.tab, grid);
   }
   body.appendChild(grid);
+
+  const legal = _shopEl('div', 'shop-note shop-legal');
+  for (const [href, label] of [['terms.html', 'Terms'], ['privacy.html', 'Privacy'], ['refunds.html', 'Refunds']]) {
+    const a = _shopEl('a', '', label);
+    a.href = href;
+    a.target = '_blank';
+    a.rel = 'noopener';
+    legal.appendChild(a);
+  }
+  body.appendChild(legal);
 }
 
 // ── Buying ───────────────────────────────────────────────────────────────────

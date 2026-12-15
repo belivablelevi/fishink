@@ -1627,6 +1627,7 @@ body.touch-active .bottom-right-group { right: 90px; bottom: 20px; }
   margin-top: -4px;
 }
 .start-screen-hint strong { color: #fff3d6; font-weight: 700; }
+.start-screen-hint a { color: #fff3d6; }
 .start-screen-error {
   font-size: 12px;
   font-weight: 600;
@@ -2165,6 +2166,20 @@ body.touch-active .bottom-right-group { right: 90px; bottom: 20px; }
   font-size: 16px;
   color: #6d4c24;
 }
+
+/* Terms, privacy and refunds: small print along the bottom */
+.mm-legal {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 6px;
+  width: max-content;
+  margin: 0 auto;
+  font-size: 13px;
+  color: #6d4c24;
+}
+.mm-legal a { color: inherit; }
+.main-menu.loading .mm-legal, .main-menu.playing .mm-legal { display: none; }
 
 /* Discord: a little badge in the bottom right corner instead of a sign */
 .mm-discord {
@@ -2824,6 +2839,8 @@ body.menu-open .casino-panel { z-index: 110; }
 .shop-tabs { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .shop-balance { margin-left: auto; color: var(--c-accent); font-size: 13px; font-weight: 800; }
 .shop-note { margin: 10px 0 0; color: var(--c-muted); font-size: 12px; }
+.shop-legal { display: flex; justify-content: center; gap: 16px; }
+.shop-legal a { color: inherit; }
 .shop-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 8px; margin-top: 12px; }
 .shop-card {
   display: flex; flex-direction: column; align-items: center; gap: 6px;

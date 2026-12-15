@@ -68,6 +68,28 @@ function _cloudFetch(path, opts) {
   });
 }
 
+// ── Server functions ───────────────────────────────────────────────────────────
+//
+// The `players` table is closed to the public key: saves are read and written
+// through the functions in leaderboard/lock_cloud_saves.sql, which check the
+// recovery code or the Google session. Until that file has been run they don't
+// exist yet, and each caller falls back to the old direct request.
+
+let _cloudRpcMissing = false;
+
+async function _cloudRpc(fn, args, keepalive = false) {
+  const headers = { Prefer: 'return=representation' };
+  if (_googleSession) headers.Authorization = 'Bearer ' + _googleSession.access_token;
+  const res = await _cloudFetch('rpc/' + fn, {
+    method: 'POST', headers, body: JSON.stringify(args), keepalive,
+  });
+  if (res.status === 404) { _cloudRpcMissing = true; return { missing: true }; }
+  if (!res.ok) return { error: res.status };
+  return { data: await res.json() };
+}
+
+function _recoveryCode() { return localStorage.getItem(CLOUD_RECOVERY_KEY) || null; }
+
 // ── Recovery code ──────────────────────────────────────────────────────────────
 
 function generateRecoveryCode() {
@@ -81,6 +103,8 @@ function generateRecoveryCode() {
 // Returns true = available, false = taken, null = network error
 async function cloudUsernameAvailable(username) {
   try {
+    const call = await _cloudRpc('cloud_username_available', { p_username: username });
+    if (!call.missing) return call.error ? null : call.data;
     const res = await _cloudFetch(
       `${CLOUD_TABLE}?username=eq.${encodeURIComponent(username)}&select=client_id`
     );
@@ -130,6 +154,8 @@ function cloudSignInWithGoogle() {
 // _doCloudPush below) can attach the right auth header without awaiting a
 // fresh lookup - refreshed every time cloudGetGoogleSession() is called.
 let _googleSession = null;
+// The session token is replaced every hour: keep the cached copy current
+if (_sb) _sb.auth.onAuthStateChange((_event, session) => { _googleSession = session; });
 
 // Returns the current Supabase Auth session (or null) without redirecting.
 async function cloudGetGoogleSession() {
@@ -240,16 +266,23 @@ async function cloudLinkGoogleAccount(session) {
 // local identity keys so this device is now tied to that account.
 async function cloudLogin(username, code) {
   try {
-    const res = await _cloudFetch(
-      `${CLOUD_TABLE}?username=eq.${encodeURIComponent(username)}&recovery_code=eq.${encodeURIComponent(code.trim())}&select=client_id,save_data,auth_user_id`
-    );
-    if (!res.ok) return { error: 'network' };
-    const rows = await res.json();
-    if (!rows.length) return { error: 'invalid' };
-    localStorage.setItem(LEADERBOARD_ID_KEY,   rows[0].client_id);
+    let row;
+    const call = await _cloudRpc('cloud_login', { p_username: username, p_recovery_code: code.trim() });
+    if (!call.missing) {
+      if (call.error) return { error: 'network' };
+      row = call.data;
+    } else {
+      const res = await _cloudFetch(
+        `${CLOUD_TABLE}?username=eq.${encodeURIComponent(username)}&recovery_code=eq.${encodeURIComponent(code.trim())}&select=client_id,save_data,auth_user_id`
+      );
+      if (!res.ok) return { error: 'network' };
+      row = (await res.json())[0];
+    }
+    if (!row) return { error: 'invalid' };
+    localStorage.setItem(LEADERBOARD_ID_KEY,   row.client_id);
     localStorage.setItem(LEADERBOARD_NAME_KEY,  username);
     localStorage.setItem(CLOUD_RECOVERY_KEY,    code.trim());
-    return { ok: true, saveData: rows[0].save_data, authUserId: rows[0].auth_user_id };
+    return { ok: true, saveData: row.save_data, authUserId: row.auth_user_id };
   } catch { return { error: 'network' }; }
 }
 
@@ -270,7 +303,11 @@ async function cloudSignOut() {
   // unload (we control the reload ourselves below), and keepalive fetches
   // are capped around 64KB - this payload's full terrain/block grids
   // routinely exceed that, so a keepalive push here would silently drop.
-  if (typeof cloudPushSaveImmediate === 'function') await cloudPushSaveImmediate();
+  if (typeof cloudPushSaveImmediate === 'function' && !(await cloudPushSaveImmediate())
+      && !confirm("Your save didn't reach the cloud, so signing out would lose recent progress. Sign out anyway?")) {
+    if (typeof restarting !== 'undefined') restarting = false;
+    return;
+  }
   // Must be awaited BEFORE reload - Supabase persists its session under its
   // own localStorage key (separate from the four we clear below). If reload()
   // fired before this finished, that session could survive sign-out and get
@@ -290,6 +327,14 @@ async function cloudSignOut() {
 // Loads this device's cloud save. Returns { username, save_data, updated_at, auth_user_id } or null.
 async function cloudLoadSave() {
   try {
+    // An account from before recovery codes has none: give it one now
+    if (!_recoveryCode() && !_googleSession) {
+      const code = generateRecoveryCode();
+      const claim = await _cloudRpc('cloud_claim', { p_client_id: cloudId(), p_new_code: code });
+      if (claim.data === true) localStorage.setItem(CLOUD_RECOVERY_KEY, code);
+    }
+    const call = await _cloudRpc('cloud_load', { p_client_id: cloudId(), p_recovery_code: _recoveryCode() });
+    if (!call.missing) return call.data || null;
     // Same reasoning as cloudFindPlayerByAuthId: a Google-linked row is only
     // visible to a request authenticated as that same auth.uid(), not to the
     // plain anon key recovery-code accounts otherwise use here.
@@ -307,26 +352,34 @@ async function cloudLoadSave() {
 // Upserts the current in-memory game state to the cloud.
 let _pushTimer = null;
 
-// Returns the underlying fetch promise so callers who can afford to wait
-// (i.e. aren't inside a synchronous beforeunload handler) can await the
-// actual response instead of firing-and-forgetting.
+// Resolves to false only if a push was tried and did not land, so callers that
+// are about to delete the local save can stop. Callers who aren't inside a
+// synchronous beforeunload handler can await it.
 function _doCloudPush(keepalive) {
-  if (!isLeaderboardConfigured()) return Promise.resolve();
-  if (typeof devDataTainted === 'function' && devDataTainted()) return Promise.resolve(); // test data from js/dev.js
-  if (!cloudUsername()) return Promise.resolve();
+  if (!isLeaderboardConfigured()) return Promise.resolve(true);
+  if (typeof devDataTainted === 'function' && devDataTainted()) return Promise.resolve(true); // test data from js/dev.js
+  if (!cloudUsername()) return Promise.resolve(true);
   setCloudStatus(CLOUD_STATUS.SYNCING);
   const saveData = typeof serializeGame === 'function' ? serializeGame() : {};
-  // Google-linked accounts sync as the authenticated user (see cloudCreatePlayerWithGoogle
-  // for why) so the update matches the auth.uid()-scoped RLS policy; recovery-code
-  // accounts fall through to _cloudFetch's default anon-key auth, unchanged.
-  const authHeader = _googleSession ? { Authorization: 'Bearer ' + _googleSession.access_token } : {};
-  return _cloudFetch(`${CLOUD_TABLE}?client_id=eq.${encodeURIComponent(cloudId())}`, {
+  const done = ok => { setCloudStatus(ok ? CLOUD_STATUS.SYNCED : CLOUD_STATUS.ERROR); return ok; };
+  return _sendSave(saveData, keepalive || false).then(done, () => done(false));
+}
+
+async function _sendSave(saveData, keepalive) {
+  // Known to be missing: go straight to the direct request, so that a page
+  // that is closing still gets it sent
+  if (!_cloudRpcMissing) {
+    const call = await _cloudRpc('cloud_save',
+      { p_client_id: cloudId(), p_save: saveData, p_recovery_code: _recoveryCode() }, keepalive);
+    if (!call.missing) return call.data === true;
+  }
+  const res = await _cloudFetch(`${CLOUD_TABLE}?client_id=eq.${encodeURIComponent(cloudId())}`, {
     method:    'PATCH',
-    headers:   authHeader,
+    headers:   _googleSession ? { Authorization: 'Bearer ' + _googleSession.access_token } : {},
     body:      JSON.stringify({ save_data: saveData }),
-    keepalive: keepalive || false,
-  }).then(r => setCloudStatus(r.ok ? CLOUD_STATUS.SYNCED : CLOUD_STATUS.ERROR))
-    .catch(() => setCloudStatus(CLOUD_STATUS.ERROR));
+    keepalive,
+  });
+  return res.ok;
 }
 
 // Debounced version for in-game saves - batches rapid save calls.

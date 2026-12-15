@@ -11,9 +11,12 @@ belongs in this repo: they are all set as Supabase secrets.
 - Ask Stripe support to confirm that Pearls, sold by the people who run the
   game, are allowed on your account. The casino games use game cash that cannot
   be bought with Pearls or money, and cannot be cashed out. Keep it that way.
-- A payment site needs a refund policy, terms, a privacy page and a contact
-  address.
-- Check that the drone art's licence allows charging for it.
+- `terms.html`, `privacy.html` and `refunds.html` are written. Read them and make
+  sure you will do what they promise. They give Discord as the only contact:
+  add a support email address before taking money.
+- The drone art's licence allows charging for it (confirmed by the owner,
+  2026-12-14).
+- Run `leaderboard/lock_cloud_saves.sql` first, if you haven't.
 
 ## Steps
 
