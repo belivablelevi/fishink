@@ -73,10 +73,11 @@ function rebuildTerrainCache() {
   }
   _terrainCtx.imageSmoothingEnabled = false;
   _twinkles.length = 0;
+  _islandOwner = islandOwners();
   for (let r = 0; r < WORLD_ROWS; r++) {
     for (let c = 0; c < WORLD_COLS; c++) {
       const t = terrain[r][c];
-      drawTile(_terrainCtx, t, c * TILE_SIZE, r * TILE_SIZE, c, r);
+      drawTile(_terrainCtx, t, c * TILE_SIZE, r * TILE_SIZE, c, r, groundAt(c, r));
       // Same hash gates drawWaterTile's old inline sparkle used - collected
       // here once so the per-frame overlay only visits actual sparkle sites.
       if (t === T_WATER && tileHash(c, r, 90) > 0.85) {
@@ -104,7 +105,7 @@ function repaintTerrainTile(c, r) {
   const r0 = Math.max(0, r - 1), r1 = Math.min(WORLD_ROWS - 1, r + 1);
   for (let rr = r0; rr <= r1; rr++)
     for (let cc = c0; cc <= c1; cc++)
-      drawTile(g, terrain[rr][cc], cc * TILE_SIZE, rr * TILE_SIZE, cc, rr);
+      drawTile(g, terrain[rr][cc], cc * TILE_SIZE, rr * TILE_SIZE, cc, rr, groundAt(cc, rr));
   g.save();
   g.beginPath();
   g.rect(c0 * TILE_SIZE, r0 * TILE_SIZE, (c1 - c0 + 1) * TILE_SIZE, (r1 - r0 + 1) * TILE_SIZE);
@@ -684,10 +685,50 @@ function tileHash(c, r, salt) {
   return x - Math.floor(x);
 }
 
+// Ground colours. Home (and any island without fish of its own) is HOME_GROUND.
+const HOME_GROUND = {
+  sand: ['#cfa86f', '#d6b079', '#c8a065', '#dcb886'],
+  sandDark: 'rgba(110,80,45,0.35)', sandLight: 'rgba(255,235,195,0.4)',
+  grass: '#436b2c',
+  bush: ['rgba(30,55,60,0.55)', 'rgba(45,75,55,0.5)'],
+  speck: ['rgba(90,125,45,0.4)', 'rgba(30,55,20,0.35)'],
+  onSand: 'rgba(80,120,50,0.4)', onGrass: 'rgba(206,170,115,0.4)',
+};
+
+function _tintedGround(sand, grass, onSand, onGrass) {
+  return {
+    ...HOME_GROUND, sand, grass, onSand, onGrass,
+    sandDark: 'rgba(60,40,45,0.28)', sandLight: 'rgba(255,245,235,0.35)',
+    bush: ['rgba(0,0,0,0.28)', 'rgba(0,0,0,0.18)'],
+    speck: ['rgba(255,255,255,0.11)', 'rgba(0,0,0,0.22)'],
+  };
+}
+
+// One for each offshore island that has its own fish, in offshoreIslands order
+const ISLAND_GROUND = [
+  // 0: the workers' island (Kelp Forest waters): grey gravel
+  { ...HOME_GROUND, gravel: true, grass: '#77746d',
+    sand: ['#a39f96', '#a9a59c', '#9d9990', '#afaba2'],
+    sandDark: 'rgba(55,52,48,0.35)', sandLight: 'rgba(235,232,224,0.4)',
+    onSand: 'rgba(95,92,86,0.5)', onGrass: 'rgba(178,174,164,0.45)' },
+  // 1: Tide Pools: wet green sand and sea-teal grass
+  _tintedGround(['#b4bd96', '#bbc49d', '#adb68f', '#c1caa4'], '#2c6a60', 'rgba(44,106,96,0.45)', 'rgba(180,189,150,0.4)'),
+  // 2: Coral Rubble: pink sand and dry olive grass
+  _tintedGround(['#d99a89', '#dfa391', '#d29180', '#e5ab9a'], '#70622f', 'rgba(112,98,47,0.45)', 'rgba(217,154,137,0.45)'),
+  // 3: Murky Deep: dusk purple
+  _tintedGround(['#8c7d93', '#928399', '#85768c', '#98899f'], '#40395a', 'rgba(64,57,90,0.45)', 'rgba(140,125,147,0.45)'),
+];
+
+let _islandOwner = null; // from islandOwners(), redone with the terrain cache
+
+function groundAt(c, r) {
+  const i = _islandOwner ? _islandOwner[r * WORLD_COLS + c] : -1;
+  return ISLAND_GROUND[i] || HOME_GROUND;
+}
+
 // Hand-drawn sand tile: solid base + scattered grain speckles, no sprite assets.
-const SAND_SHADES = ['#cfa86f', '#d6b079', '#c8a065', '#dcb886'];
-function drawSandTile(ctx, sx, sy, S, c, r) {
-  const shades = SAND_SHADES;
+function drawSandTile(ctx, sx, sy, S, c, r, ground) {
+  const shades = ground.sand;
   ctx.fillStyle = shades[Math.floor(tileHash(c, r, 1) * shades.length)];
   ctx.fillRect(sx, sy, S, S);
 
@@ -695,11 +736,11 @@ function drawSandTile(ctx, sx, sy, S, c, r) {
     const gx = sx + 2 + tileHash(c, r, i * 2 + 10) * (S - 4);
     const gy = sy + 2 + tileHash(c, r, i * 2 + 11) * (S - 4);
     const dark = tileHash(c, r, i * 2 + 12) > 0.5;
-    ctx.fillStyle = dark ? 'rgba(110,80,45,0.35)' : 'rgba(255,235,195,0.4)';
+    ctx.fillStyle = dark ? ground.sandDark : ground.sandLight;
     ctx.fillRect(gx, gy, 1.5, 1.5);
   }
 
-  drawEdgeBlend(ctx, sx, sy, S, c, r, T_EMPTY, 'rgba(80,120,50,0.4)');
+  drawEdgeBlend(ctx, sx, sy, S, c, r, T_EMPTY, ground.onSand);
 }
 
 // Smooth continuous noise (sum of sines) - value at any real (x,y) is the same
@@ -739,8 +780,27 @@ function drawEdgeBlend(ctx, sx, sy, S, c, r, neighborType, color) {
 // soft speckle dither + larger fuzzy bush patches (continuous noise, multi-tile,
 // no per-tile seams) + occasional small flower clusters.
 const FLOWER_PALETTE = ['#f3c98a', '#e8748a', '#fdf1d6'];
-function drawGrassTile(ctx, sx, sy, S, c, r) {
-  ctx.fillStyle = '#436b2c';
+// The inland tile of a gravel island: flat stones of uneven sizes, each with a
+// shadow along its foot
+const GRAVEL_STONES = ['#605d57', '#8a877f', '#9c988f', '#6a675f'];
+function drawGravelTile(ctx, sx, sy, S, c, r, ground) {
+  ctx.fillStyle = ground.grass;
+  ctx.fillRect(sx, sy, S, S);
+  for (let i = 0; i < 13; i++) {
+    const w = tileHash(c, r, i * 5 + 300) > 0.6 ? 4 : tileHash(c, r, i * 5 + 301) > 0.5 ? 3 : 2;
+    const x = sx + Math.floor(tileHash(c, r, i * 5 + 302) * (S - w));
+    const y = sy + Math.floor(tileHash(c, r, i * 5 + 303) * (S - 3));
+    ctx.fillStyle = GRAVEL_STONES[Math.floor(tileHash(c, r, i * 5 + 304) * GRAVEL_STONES.length)];
+    ctx.fillRect(x, y, w, 2);
+    ctx.fillStyle = 'rgba(40,37,33,0.45)';
+    ctx.fillRect(x, y + 2, w, 1);
+  }
+  drawEdgeBlend(ctx, sx, sy, S, c, r, T_SHORE, ground.onGrass);
+}
+
+function drawGrassTile(ctx, sx, sy, S, c, r, ground) {
+  if (ground.gravel) { drawGravelTile(ctx, sx, sy, S, c, r, ground); return; }
+  ctx.fillStyle = ground.grass;
   ctx.fillRect(sx, sy, S, S);
 
   // Bush patch strength at this tile, from a low-frequency noise field so
@@ -755,9 +815,9 @@ function drawGrassTile(ctx, sx, sy, S, c, r) {
     const toneRoll = tileHash(c, r, i * 2 + 32);
     let color;
     if (bushy && toneRoll > 0.35) {
-      color = toneRoll > 0.7 ? 'rgba(30,55,60,0.55)' : 'rgba(45,75,55,0.5)';
+      color = ground.bush[toneRoll > 0.7 ? 0 : 1];
     } else {
-      color = toneRoll > 0.5 ? 'rgba(90,125,45,0.4)' : 'rgba(30,55,20,0.35)';
+      color = ground.speck[toneRoll > 0.5 ? 0 : 1];
     }
     ctx.fillStyle = color;
     ctx.fillRect(px, py, 1.5, 1.5);
@@ -796,7 +856,7 @@ function drawGrassTile(ctx, sx, sy, S, c, r) {
     }
   }
 
-  drawEdgeBlend(ctx, sx, sy, S, c, r, T_SHORE, 'rgba(206,170,115,0.4)');
+  drawEdgeBlend(ctx, sx, sy, S, c, r, T_SHORE, ground.onGrass);
 }
 
 // Hand-drawn water tile: flat shade (no gradient - avoids per-tile seams).
@@ -812,17 +872,17 @@ function drawWaterTile(ctx, sx, sy, S, c, r) {
   // always appear above tile shimmer. Nothing to render here.
 }
 
-function drawTile(ctx, t, sx, sy, c, r) {
+function drawTile(ctx, t, sx, sy, c, r, ground = HOME_GROUND) {
   const S = TILE_SIZE;
 
   if (t === T_WATER) {
     drawWaterTile(ctx, sx, sy, S, c, r);
 
   } else if (t === T_SHORE) {
-    drawSandTile(ctx, sx, sy, S, c, r);
+    drawSandTile(ctx, sx, sy, S, c, r, ground);
 
   } else if (t === T_EMPTY) {
-    drawGrassTile(ctx, sx, sy, S, c, r);
+    drawGrassTile(ctx, sx, sy, S, c, r, ground);
 
   } else if (t === T_CONCRETE) {
     ctx.fillStyle = (c + r) % 2 === 0 ? '#3c3c48' : '#363642';

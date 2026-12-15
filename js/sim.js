@@ -33,6 +33,7 @@ const game = {
   islandChests: {},    // chest state keyed by "cx,cy": { nextOpen: gameTime }
   chestIncomeBonus: 0, // permanent income multiplier accumulated from chest opens (0–0.30)
   islandLevel: 0,      // number of ring expansions purchased
+  blockDefaults: {},   // block id -> settings new ones start with (see rememberSettings)
 };
 
 const fisherTimers = {};
@@ -1287,8 +1288,11 @@ function buyAndPlace(id, c, r, dir, silent = false) {
   game.cash -= cost;
   game.blocksPlaced++;
   if (id === B_FISHER) fisherTimers[`${c},${r}`] = effectiveFisherInterval();
+  const preset = useRememberedSettings(c, r);
   if (!silent) sfxPlace();
   notifyPlaced(id, c, r, dir, cost);
+  // So that redo brings the settings back too
+  if (preset) attachConfigToLastPlaced(captureConfig(c, r));
   // Tutorial Phase 2 steps are predicate-driven (fisher placed, floor laid, belt
   // path actually connected) - just give it a chance to re-check.
   tutorialOnPlaced(id, c, r);

@@ -424,6 +424,7 @@ function _applyConfig() {
       st.routerExits = _bc.routerExits.slice();
     }
   }
+  if (mine.length) rememberSettings(mine[0].c, mine[0].r);
   saveGame();
   queueToast(`Applied to ${mine.length} ${_typeName(id)}${mine.length !== 1 ? 's' : ''}`, '#4dca7c');
   exitBulkSelectMode();

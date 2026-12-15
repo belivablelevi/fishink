@@ -1563,18 +1563,21 @@ function renderSorterPopupContent(c, r) {
   blockPopupEl.querySelectorAll('[data-mode]').forEach(btn => {
     btn.addEventListener('click', () => {
       stateAt(c, r).sortMode = btn.dataset.mode;
+      rememberSettings(c, r);
       renderBlockPopup();
     });
   });
   blockPopupEl.querySelectorAll('[data-idx]').forEach(btn => {
     btn.addEventListener('click', () => {
       stateAt(c, r).sortThreshold = Number(btn.dataset.idx);
+      rememberSettings(c, r);
       renderBlockPopup();
     });
   });
   blockPopupEl.querySelectorAll('[data-cat]').forEach(btn => {
     btn.addEventListener('click', () => {
       stateAt(c, r).sortCategory = btn.dataset.cat;
+      rememberSettings(c, r);
       renderBlockPopup();
     });
   });
@@ -1606,7 +1609,7 @@ function renderRouterPopupContent(c, r) {
   `;
   blockPopupEl.querySelector('.mp-close').addEventListener('click', closeBlockPopup);
   blockPopupEl.querySelectorAll('[data-mode]').forEach(btn => {
-    btn.addEventListener('click', () => { stateAt(c, r).routerMode = btn.dataset.mode; renderBlockPopup(); });
+    btn.addEventListener('click', () => { stateAt(c, r).routerMode = btn.dataset.mode; rememberSettings(c, r); renderBlockPopup(); });
   });
   blockPopupEl.querySelectorAll('[data-exit]').forEach(btn => {
     btn.addEventListener('click', () => {
@@ -1616,6 +1619,7 @@ function renderRouterPopupContent(c, r) {
       cur[i] = cur[i] === false;
       if (cur.every(v => v === false)) return;   // at least one exit stays on
       s2.routerExits = cur;
+      rememberSettings(c, r);
       renderBlockPopup();
     });
   });
@@ -1644,6 +1648,7 @@ function renderPackerPopupContent(c, r) {
   blockPopupEl.querySelectorAll('[data-target]').forEach(btn => {
     btn.addEventListener('click', () => {
       stateAt(c, r).packTarget = Number(btn.dataset.target);
+      rememberSettings(c, r);
       renderBlockPopup();
     });
   });
@@ -1675,6 +1680,7 @@ function renderRecyclerPopupContent(c, r) {
       const cat = btn.dataset.cat;
       const i = st.recycleRarities.indexOf(cat);
       if (i === -1) st.recycleRarities.push(cat); else st.recycleRarities.splice(i, 1);
+      rememberSettings(c, r);
       renderBlockPopup();
     });
   });

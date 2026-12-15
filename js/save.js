@@ -65,6 +65,7 @@ function serializeGame() {
     islandChests: game.islandChests || {},
     chestIncomeBonus: game.chestIncomeBonus || 0,
     islandLevel: game.islandLevel || 0,
+    blockDefaults: game.blockDefaults,
     look: playerLook,
     casino: game.casino || null,
     savedAt: new Date().toISOString(),
@@ -154,6 +155,7 @@ function deserializeGame(data) {
   game.islandChests     = data.islandChests     || {};
   game.chestIncomeBonus = data.chestIncomeBonus || 0;
   game.islandLevel      = data.islandLevel      || 0;
+  game.blockDefaults    = data.blockDefaults    || {};
   ensureWorkerIslandDepot(); // backfills B_FISH_DEPOT for saves that predate the depot block
 
   // The world just got replaced wholesale - rebuild the active-block registry

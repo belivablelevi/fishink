@@ -518,6 +518,43 @@ function regionAt(c, r) {
   return best;
 }
 
+// Which island each tile is part of, for the ground colours: its index in
+// offshoreIslands (only those with waters of their own), or -1 for home, water
+// and newer islands. Walks outward over land from every island's centre at once,
+// so two islands that expansion has joined split down the middle, and never
+// further than an island could reach.
+const ISLAND_REACH = 10; // tiles from the centre, before any expansion rings
+
+function islandOwners() {
+  const owner = new Int8Array(WORLD_COLS * WORLD_ROWS).fill(-1);
+  const reach = ISLAND_REACH + ((typeof game !== 'undefined' && game.islandLevel) || 0);
+  const land = (c, r) => { const t = tileAt(c, r); return t !== T_WATER && t !== T_WALL; };
+  let edge = [];
+  const claim = (c, r, i) => {
+    const isl = offshoreIslands[i], k = r * WORLD_COLS + c;
+    if (!land(c, r) || owner[k] >= 0 || Math.hypot(c - isl.cx, r - isl.cy) > reach) return false;
+    owner[k] = i;
+    edge.push([c, r, i]);
+    return true;
+  };
+  offshoreIslands.slice(0, REGION_NAMES.length).forEach((isl, i) => {
+    const bc = Math.floor(isl.cx), br = Math.floor(isl.cy);
+    // The centre of a lopsided island can be water: start on the nearest land
+    for (let d = 0; d <= 4; d++)
+      for (let dr = -d; dr <= d; dr++)
+        for (let dc = -d; dc <= d; dc++)
+          if (Math.max(Math.abs(dr), Math.abs(dc)) === d && claim(bc + dc, br + dr, i)) return;
+  });
+  while (edge.length) {
+    const from = edge;
+    edge = [];
+    for (const [c, r, i] of from) {
+      claim(c - 1, r, i); claim(c + 1, r, i); claim(c, r - 1, i); claim(c, r + 1, i);
+    }
+  }
+  return owner;
+}
+
 // The tile an offshore island's treasure chest sits on. Nominally the island's
 // centre, but the starter dock is placed on whichever dry patch is nearest the
 // map centre - which can be an offshore island - leaving the chest under the
@@ -591,6 +628,36 @@ function makeCellState() {
     teleportTarget: null,   // B_TELEPORTER only - { c, r } of the linked destination, or null if unset/broken
     pondPets: [],           // B_POND only - array of pet uid numbers assigned to swim here
   };
+}
+
+// The settings the player last chose for each kind of machine: every new one of
+// that kind starts with them. Teleporter links, facing and upgrade level are
+// not copied.
+const REMEMBERED_SETTINGS = {
+  [B_SORTER]:       ['sortMode', 'sortThreshold', 'sortCategory'],
+  [B_RECYCLER]:     ['recycleRarities'],
+  [B_PACKER]:       ['packTarget'],
+  [B_SMART_ROUTER]: ['routerMode', 'routerExits'],
+};
+
+const _copySetting = v => Array.isArray(v) ? [...v] : v;
+
+// Called after the player changes the settings of the machine at (c, r)
+function rememberSettings(c, r) {
+  const id = blockAt(c, r), keys = REMEMBERED_SETTINGS[id];
+  if (!keys) return;
+  const st = stateAt(c, r);
+  game.blockDefaults[id] = Object.fromEntries(keys.map(k => [k, _copySetting(st[k])]));
+  saveGame();
+}
+
+// Gives a newly bought machine the remembered settings. True if it had any.
+function useRememberedSettings(c, r) {
+  const saved = game.blockDefaults[blockAt(c, r)];
+  if (!saved) return false;
+  const st = stateAt(c, r);
+  for (const k in saved) st[k] = _copySetting(saved[k]);
+  return true;
 }
 
 // Expands the world canvas uniformly in all 4 directions. Fills new space with
