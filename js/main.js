@@ -1,6 +1,6 @@
 // Fish INK Factory - game loop
 
-const GAME_VERSION = '1.14.1';
+const GAME_VERSION = '1.15.0';
 
 let canvas, ctx;
 let lastTime = 0;
@@ -14,6 +14,9 @@ function loadImages(cb, onProgress) {
     icerActive: 'img/icer_active.png', stamperActive: 'img/stamper_active.png',
     crate: 'img/crate.png', sellcrate: 'img/sellcrate.png',
     dronepad: 'img/dronepad.png', drone: 'img/drone.png',
+    // Drone skins sold in the Shop (the keys are their item ids)
+    drone_red: 'img/drone-varis/drone_1.png', drone_night: 'img/drone-varis/drone_2.png',
+    drone_guard: 'img/drone-varis/drone_3.png', drone_cage: 'img/drone-varis/drone_4.png',
     droneDeliveryBase: 'img/drone-deliv-base.png',
     droneDeliveryShip1: 'img/drone-deliv-ship1.png',
     droneDeliveryShip2: 'img/drone-deliv-ship2.png',

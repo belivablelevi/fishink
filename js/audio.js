@@ -53,7 +53,11 @@ function playBuffer(key, vol = 1, fadeIn = 0, fadeOut = 0, pitchVariance = 0) {
 
 function playBufferLayer(base, layerTarget, fadeIn, fadeOut, pitchVariance) {
   const inst = base.cloneNode();
-  if (pitchVariance > 0) inst.playbackRate = 1 + (Math.random() * 2 - 1) * pitchVariance;
+  if (pitchVariance > 0) {
+    // Browsers hold the pitch steady when the speed changes unless told not to
+    inst.preservesPitch = false;
+    inst.playbackRate = _vary(pitchVariance);
+  }
   inst.volume = fadeIn > 0 ? 0 : layerTarget;
   inst.play().catch(() => {});
   if (fadeIn <= 0 && fadeOut <= 0) return;
@@ -257,6 +261,21 @@ function _sfxGate(key) {
   return true;
 }
 
+// ─── Variation ─────────────────────────────────────────────────────────────────
+// Sounds heard over and over get a little randomness so they don't grate.
+function _vary(spread) {
+  return 1 + (Math.random() * 2 - 1) * spread;
+}
+
+// A random entry from a list, never the one picked last time for this key.
+const _lastPick = {};
+function _pick(key, list) {
+  let i = Math.floor(Math.random() * list.length);
+  if (i === _lastPick[key]) i = (i + 1 + Math.floor(Math.random() * (list.length - 1))) % list.length;
+  _lastPick[key] = i;
+  return list[i];
+}
+
 // ─── SFX helpers ───────────────────────────────────────────────────────────────
 function playTone({ freq = 440, dur = 0.15, type = 'sine', vol = 0.2, slideTo = null, delay = 0 }) {
   if (!AUDIO.ctx || AUDIO.sfxMuted) return;
@@ -280,11 +299,11 @@ function sfxCast() {
 }
 
 function sfxCatch(rare) {
-  playBuffer(rare ? 'catchRare' : 'catch');
+  playBuffer(rare ? 'catchRare' : 'catch', 1, 0, 0, rare ? 0.04 : 0.12);
 }
 
 function sfxFail() {
-  playBuffer('fail');
+  playBuffer('fail', 1, 0, 0, 0.07);
 }
 
 // force=true bypasses both the Selling Sound mute and the auto-fisher
@@ -297,15 +316,15 @@ function sfxCoin(volMult = 1, force = false) {
     // be pleasant - automation has taken over, so let it sell quietly.
     if (countAutoFishers() >= 3) return;
   }
-  playBuffer('coin', volMult);
+  playBuffer('coin', volMult, 0, 0, 0.1);
 }
 
 function sfxPlace() {
-  playBuffer('place');
+  playBuffer('place', 1, 0, 0, 0.14);
 }
 
 function sfxDrop() {
-  playBuffer('drop');
+  playBuffer('drop', 1, 0, 0, 0.14);
 }
 
 // ─── Per-machine "processing done" SFX ──────────────────────────────────────
@@ -320,6 +339,7 @@ function machineDing(rootFreq, volMult = 1) {
   // sound already, so their bursts should be paced together too, not
   // separately (which would still let four dings overlap every tick).
   if (!_sfxGate('machineDing')) return;
+  rootFreq *= _vary(0.015);   // only a hair, so the four machines keep their notes
   playTone({ freq: rootFreq, dur: 0.12, type: 'triangle', vol: 0.18 * volMult });
   playTone({ freq: rootFreq * 4 / 3, dur: 0.14, type: 'triangle', vol: 0.16 * volMult, delay: 0.05 });
 }
@@ -346,15 +366,16 @@ function sfxAchievement() {
 }
 
 function sfxTeleport(volMult = 1) {
-  playBuffer('teleport', volMult);
+  playBuffer('teleport', volMult, 0, 0, 0.08);
 }
 
 // Soft two-note rising chime for finishing a tutorial step - gentler than the
 // upgrade fanfare so a whole tutorial's worth of them doesn't grate.
 function sfxTutorialStep() {
   if (!_sfxGate('tutorialStep')) return;
-  playTone({ freq: 659.25, dur: 0.09, type: 'triangle', vol: 0.15 });
-  playTone({ freq: 987.77, dur: 0.18, type: 'triangle', vol: 0.15, delay: 0.08 });
+  const k = _pick('step', [1, 1.12246, 0.89090]);   // same chime, a tone up or down
+  playTone({ freq: 659.25 * k, dur: 0.09, type: 'triangle', vol: 0.15 });
+  playTone({ freq: 987.77 * k, dur: 0.18, type: 'triangle', vol: 0.15, delay: 0.08 });
 }
 
 // Permanent level-up confirmation - global upgrades, per-instance machine
@@ -363,9 +384,10 @@ function sfxTutorialStep() {
 // from the triangle-wave machineDing family.
 function sfxUpgrade() {
   if (!_sfxGate('upgrade')) return; // e.g. "Upgrade All" buying many levels at once
-  playTone({ freq: 523.25, dur: 0.08, type: 'square', vol: 0.2 });
-  playTone({ freq: 659.25, dur: 0.08, type: 'square', vol: 0.2, delay: 0.07 });
-  playTone({ freq: 784.00, dur: 0.14, type: 'square', vol: 0.22, delay: 0.14 });
+  const k = _pick('upgrade', [1, 1.12246, 0.89090, 1.18921]);
+  playTone({ freq: 523.25 * k, dur: 0.08, type: 'square', vol: 0.2 });
+  playTone({ freq: 659.25 * k, dur: 0.08, type: 'square', vol: 0.2, delay: 0.07 });
+  playTone({ freq: 784.00 * k, dur: 0.14, type: 'square', vol: 0.22, delay: 0.14 });
 }
 
 // ─── Beach menu ─────────────────────────────────────────────────────────────
@@ -410,26 +432,38 @@ function sfxMenuClose() {
 
 function sfxMenuClick() {
   if (!_sfxGate('menuClick')) return;
-  playTone({ freq: 190, slideTo: 90, dur: 0.09, type: 'triangle', vol: 0.4 });
-  playNoise({ dur: 0.05, vol: 0.2, from: 3000, to: 900 });
+  // Five different knocks, as if tapping different bits of wood
+  const k = _pick('click', [
+    { freq: 190, to: 90,  dur: 0.09, bright: 3000 },
+    { freq: 245, to: 120, dur: 0.07, bright: 4200 },
+    { freq: 150, to: 75,  dur: 0.11, bright: 2200 },
+    { freq: 300, to: 160, dur: 0.06, bright: 3600 },
+    { freq: 215, to: 80,  dur: 0.10, bright: 2600 },
+  ]);
+  const v = _vary(0.05);
+  playTone({ freq: k.freq * v, slideTo: k.to * v, dur: k.dur, type: 'triangle', vol: 0.4 });
+  playNoise({ dur: 0.05, vol: 0.2, from: k.bright, to: 900 });
 }
 
 function sfxMenuHover() {
   if (!_sfxGate('menuHover')) return;
-  playTone({ freq: 520, slideTo: 390, dur: 0.045, type: 'triangle', vol: 0.08 });
+  const k = _pick('hover', [440, 494, 523, 587, 659]) * _vary(0.02);
+  playTone({ freq: k, slideTo: k * 0.75, dur: 0.045, type: 'triangle', vol: 0.08 });
 }
 
 // Beach critters on the title screen
 function sfxCritterGrab(kind) {
   const [from, to] = kind === 'frog' ? [620, 940] : kind === 'fisher' ? [260, 400] : [880, 1180];
-  playTone({ freq: from, slideTo: to, dur: 0.07, type: 'square', vol: 0.07 });
+  const v = _vary(0.1);
+  playTone({ freq: from * v, slideTo: to * v, dur: 0.07, type: 'square', vol: 0.07 });
 }
 function sfxCritterFling() {
   playNoise({ dur: 0.25, vol: 0.22, from: 500, to: 2400 });
 }
 function sfxCritterLand() {
   if (!_sfxGate('critterLand')) return;
-  playTone({ freq: 160, slideTo: 80, dur: 0.06, type: 'triangle', vol: 0.2 });
+  const v = _vary(0.18);
+  playTone({ freq: 160 * v, slideTo: 80 * v, dur: 0.06, type: 'triangle', vol: 0.2 });
 }
 function sfxSplash() {
   playNoise({ dur: 0.38, vol: 0.4, from: 3200, to: 380 });

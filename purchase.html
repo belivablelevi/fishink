@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Fish INK Shop</title>
+  <style>
+    body { margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center;
+      background: #0a1210; color: #e8e4d8; font: 16px/1.5 system-ui, sans-serif; text-align: center; }
+    main { padding: 24px; max-width: 360px; }
+    h1 { font-size: 20px; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1 id="title">Payment cancelled</h1>
+    <p id="text">Nothing was charged. You can close this tab and go back to the game.</p>
+  </main>
+  <script>
+    // Stripe sends the payment tab here. The game updates itself when you return to it.
+    if (new URLSearchParams(location.search).get('ok')) {
+      document.getElementById('title').textContent = 'Thanks!';
+      document.getElementById('text').textContent =
+        'Close this tab and go back to the game. Your Pearls show up in the Shop within a minute.';
+    }
+  </script>
+</body>
+</html>

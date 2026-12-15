@@ -941,8 +941,9 @@ function _mmLoop(ts) {
 }
 
 // ─── Wooden signs ────────────────────────────────────────────────────────────
-// Each button gets its own plank texture: uneven edges, grain, two nails and an
-// optional pointed end, so no two signs look stamped from the same mould.
+// Each button gets its own plank texture: uneven edges and an optional pointed
+// end, so no two signs look stamped from the same mould. The face is kept plain
+// so the words are easy to read.
 function _mmPlankTexture(seed, point) {
   const w = 96, h = 22, tip = 9;
   const c = document.createElement('canvas');
@@ -979,25 +980,16 @@ function _mmPlankTexture(seed, point) {
       _mmRect(g, color, x, y, 1, 1);
     }
   }
-  for (let i = 0; i < 16; i++) {
-    const x = 8 + Math.floor(rnd() * (w - 30)), y = 5 + Math.floor(rnd() * (h - 10));
-    _mmRect(g, rnd() > 0.35 ? 'rgba(100,60,30,0.45)' : 'rgba(235,190,130,0.5)', x, y, 4 + rnd() * 14, 1);
-  }
-  const knotX = rnd() > 0.5 ? 16 + rnd() * 6 : w - 26 + rnd() * 6;
-  _mmRect(g, '#7a4a28', knotX, h - 8, 5, 3);
-  _mmRect(g, '#5a331a', knotX + 1, h - 7, 3, 1);
-  for (const x of [8, w - 12]) {
-    _mmRect(g, '#3b3b42', x, h / 2 - 1, 3, 3);
-    _mmRect(g, '#c9ccd4', x, h / 2 - 1, 1, 1);
-    _mmRect(g, 'rgba(60,35,15,0.5)', x + 1, h / 2 + 2, 3, 1);
-  }
+  // One short grain mark at each end only, so nothing runs behind the words
+  _mmRect(g, 'rgba(100,60,30,0.4)', 11, 6 + Math.floor(rnd() * 3), 5 + Math.floor(rnd() * 4), 1);
+  _mmRect(g, 'rgba(100,60,30,0.4)', w - 19, h - 8 + Math.floor(rnd() * 3), 5 + Math.floor(rnd() * 4), 1);
   return c.toDataURL();
 }
 
 // ─── Opening and closing ─────────────────────────────────────────────────────
 const MM_PANELS = ['leaderboardPanel', 'howToPanel', 'mmControlsPanel', 'soundPanel', 'wardrobePanel'];
 // In-game panels that Esc should shut before it brings the menu back
-const MM_GAME_PANELS = ['soundPanel', 'gameMenuPanel', 'machinesPanel', 'leaderboardPanel', 'howToPanel', 'wardrobePanel', 'casinoPanel'];
+const MM_GAME_PANELS = ['soundPanel', 'gameMenuPanel', 'machinesPanel', 'leaderboardPanel', 'howToPanel', 'wardrobePanel', 'casinoPanel', 'shopPanel'];
 
 function openMenuInGame() {
   MM_GAME_PANELS.forEach(id => document.getElementById(id)?.classList.add('hidden'));

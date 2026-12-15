@@ -457,6 +457,14 @@ function drawContextChips(ctx, canvas) {
   }
 
 
+  // A pot within reach asks to be broken, wherever the mouse is
+  const pot = !buildMode.active && !blockPopup.open ? potInReach() : null;
+  if (pot) {
+    const x = ((pot.c + 0.5) * TILE_SIZE - cam.x) * ZOOM;
+    const y = ((pot.r + 0.5) * TILE_SIZE - 22 - cam.y) * ZOOM - 12;
+    drawLabelChip(ctx, x, y, (touch ? 'Interact' : 'E') + ': Break pot');
+  }
+
   if (!hoverTile || blockPopup.open) return;
   const tileTopY = (hoverTile.r * TILE_SIZE - cam.y) * ZOOM;
   const cx = ((hoverTile.c + 0.5) * TILE_SIZE - cam.x) * ZOOM;
@@ -1789,9 +1797,10 @@ function drawAllFish(ctx, c0, c1, r0, r1) {
 }
 
 function drawDroneSprite(ctx, cx, cy, pulse) {
-  if (IMAGES.drone) {
+  const skin = (typeof shopDroneImage === 'function' && shopDroneImage()) || IMAGES.drone;
+  if (skin) {
     const size = pulse ? 30 : 28;
-    ctx.drawImage(IMAGES.drone, Math.round(cx - size / 2), Math.round(cy - size / 2), size, size);
+    ctx.drawImage(skin, Math.round(cx - size / 2), Math.round(cy - size / 2), size, size);
   } else {
     ctx.fillStyle = pulse ? '#9fe8ff' : '#5ad0e8';
     ctx.beginPath(); ctx.arc(cx, cy, pulse ? 6 : 5, 0, Math.PI * 2); ctx.fill();
@@ -1946,10 +1955,10 @@ function drawWorkers(ctx) {
       const ws = _workerWalkCache.get(w.uid);
       const walkPhase = (ws && ws.walkTimer <= 0) ? ws.walkPhase : 0;
       const facing    = ws ? ws.facing : 1;
-      _drawMiniPlayer(ctx, sx, sy, 0.45, walkPhase, facing);
+      _drawMiniPlayer(ctx, sx, sy, workerLook(w.uid), walkPhase, facing);
     } else if (_workerOnLand(w)) {
       // Still on the island: walk to the shore (or back to the depot) on foot
-      _drawMiniPlayer(ctx, sx, sy, 0.45, (performance.now() / 260) % 1, w.targetWx < w.wx ? -1 : 1);
+      _drawMiniPlayer(ctx, sx, sy, workerLook(w.uid), (performance.now() / 260) % 1, w.targetWx < w.wx ? -1 : 1);
     } else {
       // Out on the water: scaled-down player boat
       const angle = Math.atan2(w.targetWy - w.wy, w.targetWx - w.wx);
@@ -1958,36 +1967,71 @@ function drawWorkers(ctx) {
       ctx.translate(sx, sy);
       ctx.scale(0.62, 0.62);
       drawBoatHull(ctx, 0, 0, angle);
-      // Bucket hat centered in boat
+      // Their own hat (or hair) seen from above
+      const look = workerLook(w.uid);
       const hatOff = TILE_SIZE * 1.6 * 0.08;
       const hx = -Math.cos(angle) * hatOff;
       const hy = -Math.sin(angle) * hatOff;
-      ctx.fillStyle = '#8a7550'; // brim
-      ctx.beginPath(); ctx.arc(hx, hy, 5.5, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = '#a8916a'; // crown
+      ctx.fillStyle = look.hatA || look.hair; // brim
+      ctx.beginPath(); ctx.arc(hx, hy, look.hat === 'straw' ? 6.5 : 5.5, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = look.hatB || look.hair; // crown
       ctx.beginPath(); ctx.arc(hx, hy, 3.5, 0, Math.PI * 2); ctx.fill();
-      ctx.strokeStyle = '#6e5c3e'; ctx.lineWidth = 0.8;
+      ctx.strokeStyle = '#2a1808'; ctx.lineWidth = 0.8;
       ctx.beginPath(); ctx.arc(hx, hy, 4.8, 0, Math.PI * 2); ctx.stroke();
       ctx.restore();
 
       if (w.state === 'fishing') {
-        // Fishing line from boat
+        // Line from the boat out to a little float
         const lineAng = angle + Math.PI / 4;
         const lx = sx + Math.cos(angle) * 10;
         const ly = sy + Math.sin(angle) * 10;
-        ctx.strokeStyle = '#aaa'; ctx.lineWidth = 0.6;
-        ctx.beginPath();
-        ctx.moveTo(lx, ly);
-        ctx.lineTo(lx + Math.cos(lineAng) * 8, ly + Math.sin(lineAng) * 8);
-        ctx.stroke();
-        ctx.fillStyle = '#e85d4a';
-        ctx.beginPath();
-        ctx.arc(lx + Math.cos(lineAng) * 8, ly + Math.sin(lineAng) * 8, 1.8, 0, Math.PI * 2);
-        ctx.fill();
+        drawWorkerFloat(ctx, lx, ly, lx + Math.cos(lineAng) * 11, ly + Math.sin(lineAng) * 11, w.uid);
       }
     }
     if (w.state === 'inbound') drawWorkerFishBadge(ctx, sx, sy, w);
   }
+}
+
+// A fisherman's float: the same shape of thing as the player's, made small.
+// Each one bobs on its own beat. Red top, cream belly, mustard tip.
+const WORKER_FLOAT = [
+  '..t..',
+  '..o..',
+  '.ooo.',
+  'ohrro',
+  'orrro',
+  'owwso',
+];
+function drawWorkerFloat(ctx, lx, ly, fx, fy, uid) {
+  const x = Math.round(fx);
+  const water = Math.round(fy) + 3;
+  const top = water - 6 + Math.round(Math.sin(game.time * 3 + uid * 2.1) * 0.8);
+
+  ctx.strokeStyle = 'rgba(210,230,255,0.7)';
+  ctx.lineWidth = 0.6;
+  ctx.beginPath();
+  ctx.moveTo(lx, ly);
+  ctx.lineTo(x + 0.5, top + 1);
+  ctx.stroke();
+
+  // One ripple spreading out from where it sits
+  const u = (game.time * 0.8 + uid * 0.37) % 1;
+  ctx.fillStyle = '#d6ecf5';
+  ctx.globalAlpha = u < 0.5 ? 0.6 : 0.25;
+  const rx = 3 + Math.floor(u * 4);
+  _plotRing(ctx, x, water, rx, Math.max(1, Math.round(rx * 0.4)), 0, Math.PI * 2);
+  ctx.globalAlpha = 1;
+
+  for (let r = 0; r < WORKER_FLOAT.length && top + r < water; r++) {
+    for (let c = 0; c < 5; c++) {
+      const col = BOBBER_COLORS[WORKER_FLOAT[r][c]];
+      if (!col) continue;
+      ctx.fillStyle = col;
+      ctx.fillRect(x - 2 + c, top + r, 1, 1);
+    }
+  }
+  ctx.fillStyle = '#bfe3ee';
+  ctx.fillRect(x - 3, water, 7, 1);
 }
 
 // Boats are only for water: a worker is on foot while their tile is land.
@@ -2009,36 +2053,76 @@ function drawWorkerFishBadge(ctx, sx, sy, w) {
   ctx.textAlign = 'left';
 }
 
-// Draws a miniature version of the player character centered at (sx, sy).
+// Each hired fisherman looks different. The look comes from their uid, so it
+// stays the same across saves, and any five hired in a row never match.
+const WORKER_LOOKS = [
+  { skin: '#f0d090', vest: '#a8784a', shirt: '#7a5c38', legs: '#5c4a30', hat: 'bucket', hatA: '#8a7550', hatB: '#a8916a', eyes: 'dots',    face: null,      hair: '#5a3a22', scale: 0.52 },
+  { skin: '#c98d5c', vest: '#4d7a86', shirt: '#35545e', legs: '#3c3a4a', hat: 'beanie', hatA: '#8e3b2e', hatB: '#b4523c', eyes: 'glasses', face: null,      hair: '#24160e', scale: 0.48 },
+  { skin: '#f4c8a0', vest: '#7d8f4a', shirt: '#59673a', legs: '#54412c', hat: 'none',   hatA: null,      hatB: null,      eyes: 'patch',   face: 'beard',   hair: '#b9562a', scale: 0.56 },
+  { skin: '#8d5a3a', vest: '#c29a3c', shirt: '#8f6f28', legs: '#2f3f52', hat: 'cap',    hatA: '#2f4f7a', hatB: '#44689a', eyes: 'wide',    face: 'stache',  hair: '#171210', scale: 0.53 },
+  { skin: '#e8b888', vest: '#8a5a86', shirt: '#63405f', legs: '#4a4038', hat: 'straw',  hatA: '#b98f3e', hatB: '#d9b35a', eyes: 'sleepy',  face: null,      hair: '#d8c070', scale: 0.46 },
+  { skin: '#d9a070', vest: '#a4483a', shirt: '#73322a', legs: '#3a3a34', hat: 'cap',    hatA: '#3f5a36', hatB: '#587a4a', eyes: 'dots',    face: 'beard',   hair: '#8c8c8c', scale: 0.50 },
+  { skin: '#f4d0ac', vest: '#c46a2e', shirt: '#8c4a1e', legs: '#38465a', hat: 'none',   hatA: null,      hatB: null,      eyes: 'glasses', face: null,      hair: '#24160e', scale: 0.47 },
+];
+function workerLook(uid) { return WORKER_LOOKS[((uid || 1) - 1) % WORKER_LOOKS.length]; }
+
+// Draws a miniature fisherman centered at (sx, sy).
 // walkPhase: 0–1 walk cycle (0 = standing still). facing: 1=right, -1=left.
-function _drawMiniPlayer(ctx, sx, sy, scale, walkPhase, facing) {
+function _drawMiniPlayer(ctx, sx, sy, look, walkPhase, facing) {
   // Whole-body bob: peaks once per step, 2 screen-px max - subtle but readable
   const bob = walkPhase ? Math.abs(Math.sin(walkPhase * Math.PI * 2)) * 2 : 0;
+  const scale = look.scale;
+  const box = (c, x, y, w, h) => { ctx.fillStyle = c; ctx.fillRect(x, y, w, h); };
+  const INK = '#2a1808';
   ctx.save();
   ctx.translate(sx, sy + bob);
   ctx.scale(facing === -1 ? -scale : scale, scale);
   // Legs
-  ctx.fillStyle = '#5c4a30';
-  ctx.fillRect(-4, 4, 3, 8);
-  ctx.fillRect( 1, 4, 3, 8);
+  box(look.legs, -4, 4, 3, 8);
+  box(look.legs,  1, 4, 3, 8);
   // Body / vest
-  ctx.fillStyle = '#a8784a';
-  ctx.fillRect(-6, -8, 12, 14);
-  ctx.fillStyle = '#7a5c38';
-  ctx.fillRect(-4, -6, 8, 12);
+  box(INK, -7, -9, 14, 14);
+  box(look.vest, -6, -8, 12, 13);
+  box(look.shirt, -3, -6, 6, 11);
   // Arms
-  ctx.fillStyle = '#f0d090';
-  ctx.fillRect(-9, -7, 4, 10);
-  ctx.fillRect( 5, -7, 4, 10);
+  box(look.skin, -9, -7, 3, 10);
+  box(look.skin,  6, -7, 3, 10);
   // Head
-  ctx.fillStyle = '#f0d090';
-  ctx.fillRect(-5, -18, 10, 10);
-  // Bucket hat brim
-  ctx.fillStyle = '#8a7550';
-  ctx.fillRect(-7, -22, 14, 2);
-  // Hat crown
-  ctx.fillStyle = '#a8916a';
-  ctx.fillRect(-4, -28, 8, 7);
+  box(INK, -7, -21, 14, 13);
+  box(look.skin, -6, -20, 12, 11);
+  // Hair shows round the sides
+  box(look.hair, -6, -20, 2, look.hat === 'none' ? 8 : 5);
+  if (look.hat === 'none') { box(look.hair, -6, -22, 12, 4); box(look.hair, -2, -24, 5, 2); }
+  // Eyes, set toward the way they face
+  if (look.eyes === 'patch') {
+    box(INK, -5, -17, 11, 1); box(INK, -2, -17, 4, 4); box(INK, 3, -16, 2, 3);
+  } else if (look.eyes === 'glasses') {
+    box('#c89a3a', -3, -17, 4, 4); box('#c89a3a', 2, -17, 4, 4); box('#e8f4ff', -2, -16, 2, 2); box('#e8f4ff', 3, -16, 2, 2);
+    box(INK, -1, -15, 1, 1); box(INK, 4, -15, 1, 1);
+  } else if (look.eyes === 'wide') {
+    box('#ffffff', -2, -17, 3, 4); box('#ffffff', 3, -17, 3, 4); box(INK, -1, -16, 2, 2); box(INK, 4, -16, 2, 2);
+  } else if (look.eyes === 'sleepy') {
+    box(INK, -2, -15, 3, 1); box(INK, 3, -15, 3, 1);
+  } else {
+    box(INK, -1, -16, 2, 3); box(INK, 3, -16, 2, 3);
+  }
+  // Facial hair
+  if (look.face === 'beard') { box(look.hair, -4, -12, 10, 4); box(look.hair, -2, -8, 6, 2); }
+  if (look.face === 'stache') box(look.hair, -1, -12, 7, 2);
+  // Hat
+  if (look.hat === 'bucket') {
+    box(INK, -8, -23, 16, 4); box(look.hatA, -7, -22, 14, 2);
+    box(INK, -5, -29, 10, 7); box(look.hatB, -4, -28, 8, 6);
+  } else if (look.hat === 'beanie') {
+    box(INK, -7, -27, 14, 8); box(look.hatB, -6, -26, 12, 4); box(look.hatA, -6, -22, 12, 2);
+    box(INK, -2, -30, 5, 4); box(look.hatA, -1, -29, 3, 2);
+  } else if (look.hat === 'cap') {
+    box(INK, -7, -26, 14, 7); box(look.hatB, -6, -25, 12, 5);
+    box(INK, 5, -22, 6, 3); box(look.hatA, 5, -21, 5, 1);
+  } else if (look.hat === 'straw') {
+    box(INK, -11, -23, 22, 4); box(look.hatB, -10, -22, 20, 2);
+    box(INK, -5, -28, 11, 6); box(look.hatB, -4, -27, 9, 5); box('#8e3b2e', -4, -24, 9, 2);
+  }
   ctx.restore();
 }
 
@@ -2455,13 +2539,15 @@ function drawBobber(ctx, bx, by, surfaceY, elapsed, dur, biting) {
 
   // The float: rows below the waterline are simply not drawn, so its belly
   // reads as submerged (and sinks further as it's tugged under).
+  // A colour bought in the Shop, if one is switched on
+  const colors = (typeof shopBobberColors === 'function' && shopBobberColors()) || BOBBER_COLORS;
   const top = by - 9;
   for (let r = 0; r < BOBBER_SPRITE.length; r++) {
     const y = top + r;
     if (y >= surfaceY) break;
     const row = BOBBER_SPRITE[r];
     for (let c = 0; c < row.length; c++) {
-      const col = BOBBER_COLORS[row[c]];
+      const col = colors[row[c]];
       if (!col) continue;
       ctx.fillStyle = col;
       ctx.fillRect(bx - 3 + c, y, 1, 1);
@@ -2474,7 +2560,7 @@ function drawBobber(ctx, bx, by, surfaceY, elapsed, dur, biting) {
   ctx.fillStyle = '#7fb6cf';
   ctx.fillRect(bx - 5, surfaceY, 1, 1);
   ctx.fillRect(bx + 5, surfaceY, 1, 1);
-  ctx.fillStyle = '#d0602c';
+  ctx.fillStyle = colors.r;
   ctx.globalAlpha = 0.4;
   ctx.fillRect(bx - 2, surfaceY + 1, 5, 1);
   ctx.globalAlpha = 0.22;

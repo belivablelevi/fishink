@@ -405,7 +405,7 @@ function triggerInteract(fromKey = false) {
 
   // Chest interaction - non-worker offshore islands have a chest at their center
   // Each island is gated by lifetime earnings; opening gives cash + permanent income bonus.
-  const CHEST_EARN_GATES  = [5000, 25000, 100000];   // lifetime $ needed per island (index 0 = island 1)
+  const CHEST_EARN_GATES  = POT_EARN_GATES;
   // Cash scales with the current balance: a random share of it per island, never
   // less than that island's flat minimum (so an empty wallet still pays something).
   const CHEST_CASH_SHARE  = [[0.02, 0.04], [0.03, 0.06], [0.05, 0.09]]; // [min, max] fraction of balance
@@ -413,14 +413,17 @@ function triggerInteract(fromKey = false) {
   const CHEST_INCOME_INC  = [0.005, 0.008, 0.012];   // income bonus per open per island
   const CHEST_INCOME_CAP  = 0.30;                     // total cap across all chests
   const CHEST_COOLDOWN    = 300;                      // 5 minutes between opens
-  if (offshoreIslands.length > 1 && hoverTile) {
+  // Pointing at a pot works as before. Otherwise a ready pot next to you is
+  // broken too, unless the mouse is on something with its own popup.
+  const nearPot = !kind ? potInReach() : null;
+  if (offshoreIslands.length > 1 && (hoverTile || nearPot)) {
     for (let i = 1; i < offshoreIslands.length; i++) {
       const isl = offshoreIslands[i];
       // Cursor must be right on the chest's own tile (not just "somewhere
       // on the island") - matches how every other single-tile interaction
       // (machines, ponds, frogs) requires hovering the exact tile.
       const ct = chestTile(isl);
-      if (hoverTile.c === ct.c && hoverTile.r === ct.r && inReach) {
+      if ((hoverTile && hoverTile.c === ct.c && hoverTile.r === ct.r && inReach) || (nearPot && nearPot.i === i)) {
         const idx = Math.min(i - 1, CHEST_EARN_GATES.length - 1);
         const gate = CHEST_EARN_GATES[idx];
         if ((game.lifetimeEarned || 0) < gate) {
@@ -629,6 +632,25 @@ function updatePlayer(dt) {
   }
   player._fWas = fDown;
 }
+
+// The treasure pot the player is standing next to and could break right now,
+// as { i, c, r }, or null. Island 0 is the worker island and has no pot.
+function potInReach() {
+  if (player.inBoat || !offshoreIslands || offshoreIslands.length <= 1) return null;
+  const pc = Math.floor(player.wx / TILE_SIZE);
+  const pr = Math.floor(player.wy / TILE_SIZE);
+  for (let i = 1; i < offshoreIslands.length; i++) {
+    const isl = offshoreIslands[i];
+    const ct = chestTile(isl);
+    if (Math.abs(ct.c - pc) > 1 || Math.abs(ct.r - pr) > 1) continue;
+    if ((game.lifetimeEarned || 0) < POT_EARN_GATES[Math.min(i - 1, POT_EARN_GATES.length - 1)]) continue;
+    const chest = game.islandChests && game.islandChests[`${isl.cx},${isl.cy}`];
+    if (chest && game.time < chest.nextOpen) continue;
+    return { i, c: ct.c, r: ct.r };
+  }
+  return null;
+}
+const POT_EARN_GATES = [5000, 25000, 100000];   // lifetime $ needed per island (index 0 = island 1)
 
 // Which popup kind (if any) E should open for a hovered block id.
 function interactionKindFor(id) {
