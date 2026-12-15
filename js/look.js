@@ -149,7 +149,7 @@ function drawBlockPerson(g, look, px, py, dir, pose) {
   const amp = pose.amp || 0, phase = pose.phase || 0;
   const swing = Math.sin(phase) * amp;
   const bob = Math.abs(Math.sin(phase)) * amp * 1.2;
-  const legSwing = swing * 2.0, armSwing = swing * 1.4;
+  const legSwing = swing * 2.0;
   const legLift = Math.max(0, Math.sin(phase)) * amp;
   const legLiftB = Math.max(0, -Math.sin(phase)) * amp;
 
@@ -188,7 +188,8 @@ function drawBlockPerson(g, look, px, py, dir, pose) {
   H('#8a7550', -5, -11, 3, 3);
   H('#8a7550', 2, -11, 3, 3);
 
-  // Arms: sleeve, then hand. Casting holds the rod in a fixed two-handed grip.
+  // Arms: sleeve, then hand. They hang still when walking; casting holds the
+  // rod in a fixed two-handed grip.
   const arm = (sx, rot) => {
     g.save();
     g.translate(sx, py - 12 + bob);
@@ -207,8 +208,8 @@ function drawBlockPerson(g, look, px, py, dir, pose) {
     const hdx = -8 * Math.sin(rot), hdy = 8 * Math.cos(rot);
     castHand = { x: sx + hdx, y: sy + hdy, dirX: hdx, dirY: hdy };
   } else {
-    arm(px - 7.5, armSwing * 0.3);
-    arm(px + 7.5, -armSwing * 0.3);
+    arm(px - 7.5, 0);
+    arm(px + 7.5, 0);
   }
 
   // Head
