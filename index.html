@@ -3,21 +3,77 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Fish INK</title>
+  <title>Fish INK: Free Browser Fishing Factory Idle Game</title>
+  <meta name="description" content="Fish INK: a free, no-download browser idle game. Start as a lone fisherman on a tiny dock and grow into an automated fish-processing factory empire, with belts, sorters, smokers, and drones included.">
+  <link rel="canonical" href="https://belivablelevi.github.io/fishink/">
+
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Fish INK - Free Browser Fishing Factory Idle Game">
+  <meta property="og:description" content="Start as a lone fisherman, end up running an automated fish-processing empire. Free to play, right in your browser, no download or account required.">
+  <meta property="og:url" content="https://belivablelevi.github.io/fishink/">
+  <meta property="og:site_name" content="Fish INK">
+
+  <meta name="twitter:card" content="summary">
+  <meta name="twitter:title" content="Fish INK - Free Browser Fishing Factory Idle Game">
+  <meta name="twitter:description" content="Start as a lone fisherman, end up running an automated fish-processing empire. Free to play, right in your browser.">
+
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "VideoGame",
+    "name": "Fish INK",
+    "url": "https://belivablelevi.github.io/fishink/",
+    "description": "A free, no-download browser idle game. Start as a lone fisherman and grow into an automated fish-processing factory empire.",
+    "genre": ["Idle game", "Incremental game", "Tycoon"],
+    "gamePlatform": "Web browser",
+    "applicationCategory": "Game",
+    "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+  }
+  </script>
+
   <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>%F0%9F%90%9F</text></svg>">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Pixelify+Sans:wght@700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
   <canvas id="canvas"></canvas>
 
-  <div id="loadingScreen" class="loading-screen">
-    <div class="loading-title">FISH INK</div>
-    <div class="loading-bar-track">
-      <div class="loading-bar-fill" id="loadingBarFill"></div>
+  <div id="mainMenu" class="main-menu loading">
+    <canvas id="beachCanvas" class="mm-beach"></canvas>
+    <div class="mm-content">
+      <header class="mm-header">
+        <h1 class="mm-logo"><canvas id="mmLogo" width="150" height="50" role="img" aria-label="Fish INK"></canvas></h1>
+      </header>
+      <div class="mm-stage">
+      <div class="mm-loading" role="progressbar" aria-label="Loading">
+        <div class="mm-loadbar" id="mmLoadBar"><div class="mm-loadgroove"><div class="mm-loadfill" id="loadingBarFill"></div></div></div>
+        <div class="mm-loadtext" id="loadingText">Loading 0%</div>
+      </div>
+      <nav class="mm-signpost">
+        <button class="mm-plank mm-plank-big" id="mmPlayBtn" data-point="right">Start Fishing</button>
+        <button class="mm-plank" id="mmHowToBtn" data-point="left">How to Play</button>
+        <button class="mm-plank" id="mmControlsBtn" data-point="right">Controls</button>
+        <button class="mm-plank" id="mmWardrobeBtn" data-point="left">Wardrobe</button>
+        <button class="mm-plank" id="mmLeaderboardBtn" data-point="right">Leaderboard</button>
+        <button class="mm-plank" id="mmSoundBtn" data-point="left">Sound</button>
+      </nav>
+      </div>
     </div>
+    <div class="mm-version" id="mmVersion"></div>
+    <div class="mm-legal"><a href="terms.html" target="_blank" rel="noopener">Terms</a> · <a href="privacy.html" target="_blank" rel="noopener">Privacy</a> · <a href="refunds.html" target="_blank" rel="noopener">Refunds</a></div>
+    <a class="mm-discord" href="https://discord.gg/XTun36fUcb" target="_blank" rel="noopener" title="Join the Discord" aria-label="Join the Discord"><img src="img/icon-discord.png" alt="" draggable="false"></a>
+  </div>
+
+  <button id="menuOpenBtn" class="mm-open-btn" title="Open the menu">&#9776; Menu</button>
+
+  <div id="mmControlsPanel" class="howto-panel hidden">
+    <div class="menu-header">
+      <div class="menu-title">FISH INK <span>CONTROLS</span></div>
+      <button class="menu-close" id="mmControlsCloseBtn" title="Close">&times;</button>
+    </div>
+    <div class="howto-content" id="mmControlsContent"></div>
   </div>
 
   <div id="startScreenOverlay" class="start-screen-overlay hidden">
@@ -39,7 +95,7 @@
 <button class="game-menu-btn danger" id="restartGameBtn">Restart Game</button>
     <div class="game-menu-divider"></div>
     <div class="cloud-status-row">
-      <span class="cloud-status-icon" id="cloudStatusIcon">☁</span>
+      <span class="cloud-status-icon" id="cloudStatusIcon"></span>
       <span class="cloud-status-label" id="cloudStatusLabel">Not signed in</span>
       <button class="game-menu-btn cloud-sync-btn" id="cloudSyncBtn" style="display:none">Sync</button>
     </div>
@@ -60,6 +116,47 @@
   <div id="machinesPanel" class="machines-panel hidden"></div>
 
   <button id="leaderboardToggleBtn" class="leaderboard-toggle-btn" title="Leaderboard">&#127942;</button>
+  <button id="howToBtn" class="howto-toggle-btn" title="How to play" onclick="toggleHowTo()">?</button>
+  <button id="wardrobeBtn" class="wardrobe-toggle-btn" title="Wardrobe"><img src="img/icon-wardrobe.png" alt="Wardrobe"></button>
+
+  <div id="wardrobePanel" class="wardrobe-panel hidden" role="dialog" aria-label="Wardrobe">
+    <div class="menu-header">
+      <div class="menu-title">FISH INK <span>WARDROBE</span></div>
+      <button class="menu-close" id="wardrobeCloseBtn" title="Close">&times;</button>
+    </div>
+    <div class="wardrobe-card">
+      <div class="wardrobe-body">
+        <div class="wardrobe-preview">
+          <canvas id="wardrobeCanvas" width="96" height="144"></canvas>
+          <div class="wardrobe-turn">
+            <button type="button" class="wd-btn" id="wdTurnL" title="Turn" aria-label="Turn left">&#9664;</button>
+            <button type="button" class="wd-btn" id="wdWalk">Walk</button>
+            <button type="button" class="wd-btn" id="wdTurnR" title="Turn" aria-label="Turn right">&#9654;</button>
+          </div>
+        </div>
+        <div class="wardrobe-options" id="wardrobeOptions"></div>
+      </div>
+      <div class="wardrobe-actions">
+        <button type="button" class="wd-btn" id="wdRandom">Randomize</button>
+        <button type="button" class="wd-btn" id="wdReset">Reset</button>
+        <button type="button" class="wd-btn primary" id="wdDone">Done</button>
+      </div>
+    </div>
+  </div>
+  <div id="shopPanel" class="wardrobe-panel shop-panel hidden" role="dialog" aria-label="Shop">
+    <div class="menu-header">
+      <div class="menu-title">FISH INK <span>SHOP</span></div>
+      <button class="menu-close" id="shopCloseBtn" title="Close">&times;</button>
+    </div>
+    <div class="wardrobe-card" id="shopBody"></div>
+  </div>
+  <div id="howToPanel" class="howto-panel hidden">
+    <div class="menu-header">
+      <div class="menu-title">HOW <span>TO PLAY</span></div>
+      <button class="menu-close" id="howToCloseBtn" title="Close" onclick="toggleHowTo(false)">&times;</button>
+    </div>
+    <div class="howto-content" id="howToContent"></div>
+  </div>
   <div id="leaderboardPanel" class="leaderboard-panel hidden">
     <div class="menu-header">
       <div class="menu-title">FISH INK <span>LEADERBOARD</span></div>
@@ -69,9 +166,28 @@
   </div>
 
   <div id="tutorialOverlay" class="tutorial-overlay hidden">
-    <div class="tutorial-step-count" id="tutorialStepCount"></div>
+    <div class="tutorial-progress"><div class="tutorial-progress-fill" id="tutorialProgressFill"></div></div>
+    <div class="tutorial-head">
+      <button class="tutorial-nav" id="tutorialBackBtn" onclick="tutorialBack()" title="Previous step">&#8249;</button>
+      <div class="tutorial-badge" id="tutorialBadge">1</div>
+      <div class="tutorial-step-count" id="tutorialStepCount"></div>
+      <button class="tutorial-nav" id="tutorialFwdBtn" onclick="tutorialForward()" title="Next step">&#8250;</button>
+    </div>
     <div class="tutorial-step-text" id="tutorialStepText"></div>
-    <button class="tutorial-skip-btn" onclick="skipTutorial()">Skip tutorial</button>
+    <div class="tutorial-step-why" id="tutorialStepWhy"></div>
+    <div class="tutorial-step-hint" id="tutorialStepHint"></div>
+    <div class="tutorial-btn-row">
+      <button class="tutorial-next-btn hidden" id="tutorialNextBtn" onclick="tutorialNext()">Got it</button>
+      <button class="tutorial-skip-btn" id="tutorialSkipBtn" onclick="skipTutorial()">Skip tutorial</button>
+    </div>
+    <div class="tutorial-skip-choice hidden" id="tutorialSkipChoice"></div>
+  </div>
+  <div id="tutorialUiArrow" class="tutorial-ui-arrow hidden">▼</div>
+
+  <div class="stats-hud" id="statsHud">
+    <div class="stats-row"><span>Fish sold</span><b id="statsSold">0</b></div>
+    <div class="stats-row"><span>Lifetime</span><b id="statsLifetime">$0</b></div>
+    <div class="stats-row stats-clock"><b id="statsClock"></b></div>
   </div>
 
   <div id="cashHud" class="cash-hud">
@@ -80,11 +196,51 @@
   </div>
 
   <div class="bottom-right-group">
+    <button id="wharfBtn" class="wharf-btn" title="Visit the Wharf and meet other players">Wharf <span class="wharf-beta">Beta</span></button>
     <button id="bulkSelectBtn" class="bulk-select-trigger" title="Bulk configure machines">Bulk Edit</button>
+    <button id="shopBtn" class="bulk-select-trigger shop-btn" title="Shop">Shop</button>
     <button id="buildHint" class="build-hint" onclick="triggerBuildToggle()" title="Open Build Mode (B)">
       <span class="build-hint-key">B</span>
       <span class="build-hint-label">Build</span>
     </button>
+    <a href="https://discord.gg/XTun36fUcb" target="_blank" rel="noopener" class="game-discord" title="Join the Discord"><img src="img/icon-discord.png" alt="Discord"></a>
+  </div>
+
+  <div id="wharfLabels" class="wharf-labels hidden"></div>
+  <div id="wharfBar" class="wharf-bar hidden">
+    <div class="wharf-info">
+      <span class="wharf-title">Wharf <span class="wharf-beta">Beta</span></span>
+      <span class="wharf-status"><span class="wharf-dot" id="wharfDot"></span><span id="wharfStatus"></span></span>
+      <button type="button" class="wharf-link" id="wharfUnblockBtn" hidden></button>
+    </div>
+    <div class="wharf-emotes" id="wharfEmotes"></div>
+    <div class="wharf-say">
+      <button type="button" class="wharf-btn-s" id="wharfSayBtn">Say...</button>
+      <div class="wharf-phrases hidden" id="wharfPhrases"></div>
+    </div>
+    <button type="button" class="wharf-btn-s wharf-leave" id="wharfLeaveBtn">Leave</button>
+  </div>
+  <div id="wharfBlockPop" class="wharf-block-pop hidden">
+    <div class="wharf-block-text">Hide this player?</div>
+    <div class="wharf-block-row">
+      <button type="button" class="wharf-btn-s wharf-leave" id="wharfBlockYes">Block</button>
+      <button type="button" class="wharf-btn-s" id="wharfBlockNo">Cancel</button>
+    </div>
+  </div>
+
+  <div id="casinoPanel" class="casino-panel hidden" role="dialog" aria-label="Wager Wharf">
+    <div class="menu-header">
+      <div class="menu-title">WAGER <span id="casinoTitle">WHARF</span></div>
+      <button class="menu-close" id="casinoCloseBtn" title="Close">&times;</button>
+    </div>
+    <div class="casino-card">
+      <div class="cas-top">
+        <span>Cash <b id="casCash"></b></span>
+        <span>Net at the Wharf <b id="casNet"></b></span>
+      </div>
+      <div id="casinoBody"></div>
+      <div class="cas-foot">Winnings are yours to spend but never count toward lifetime earnings or the leaderboard.</div>
+    </div>
   </div>
 
   <div id="buildMenu" class="build-menu hidden">
@@ -100,29 +256,24 @@
       <button class="tab" data-tab="upgrades">Upgrades</button>
       <button class="tab" data-tab="fishIndex">Fish Index</button>
       <button class="tab" data-tab="stats">Stats</button>
-      <button class="tab" data-tab="controls">Controls</button>
       <button class="tab" data-tab="research">Research</button>
       <button class="tab" data-tab="prestige">Prestige</button>
-      <button class="tab" data-tab="pets">🦎 Pets</button>
-      <a href="https://discord.gg/XTun36fUcb" target="_blank" rel="noopener" class="tab-discord" title="Join the Discord"><img src="img/icon-discord.png" alt="Discord"></a>
-      <div class="tab-hint">Tab to switch &middot; Esc to close</div>
+      <button class="tab" data-tab="pets">Pets</button>
     </div>
     <div class="panel">
       <div class="tab-panel" data-panel="build" id="buildPanel"></div>
       <div class="tab-panel hidden" data-panel="upgrades" id="upgradesPanel"></div>
       <div class="tab-panel hidden" data-panel="fishIndex" id="fishIndexPanel"></div>
       <div class="tab-panel hidden" data-panel="stats" id="statsPanel"></div>
-      <div class="tab-panel hidden" data-panel="controls" id="controlsPanel"></div>
       <div class="tab-panel hidden" data-panel="research" id="researchPanel"></div>
       <div class="tab-panel hidden" data-panel="prestige" id="prestigePanel"></div>
-      <div class="tab-panel hidden" data-panel="blueprints" id="blueprintsPanel"></div>
       <div class="tab-panel hidden" data-panel="pets" id="petsPanel"></div>
     </div>
   </div>
 
   <!-- Bulk select drag overlay + rect -->
   <div id="bsOverlay" style="display:none;position:fixed;inset:0;z-index:22;cursor:crosshair;"></div>
-  <div id="bsRect" style="display:none;position:fixed;z-index:23;border:2px dashed rgba(77,202,124,0.75);background:rgba(77,202,124,0.07);pointer-events:none;border-radius:3px;"></div>
+  <div id="bsRect" style="display:none;position:fixed;z-index:23;border:2px dashed rgba(77,202,124,0.75);background:rgba(77,202,124,0.07);pointer-events:none;border-radius:2px;"></div>
   <!-- Tile highlight canvas (drawn over game canvas) -->
   <canvas id="bsHighlightCanvas" style="position:fixed;inset:0;pointer-events:none;z-index:21;"></canvas>
   <!-- Bulk edit config panel -->
@@ -161,6 +312,7 @@
   <script src="js/achievements.js"></script>
   <script src="js/sim.js"></script>
   <script src="js/player.js"></script>
+  <script src="js/look.js"></script>
   <script src="js/render.js"></script>
   <script src="js/ui.js"></script>
   <script src="js/touch.js"></script>
@@ -169,10 +321,21 @@
   <script src="js/cashguard.js"></script>
   <script src="js/save.js"></script>
   <script src="js/leaderboard.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
   <script src="js/cloud.js"></script>
+  <script src="js/wallet.js"></script>
   <script src="js/startscreen.js"></script>
   <script src="js/tutorial.js"></script>
   <script src="js/bulkselect.js"></script>
+  <script src="js/mainmenu.js"></script>
+  <script src="js/wardrobe.js"></script>
+  <script src="js/store.js"></script>
+  <script src="js/wharfmap.js"></script>
+  <script src="js/wharfart.js"></script>
+  <script src="js/wharf.js"></script>
+  <script src="js/mp.js"></script>
+  <script src="js/casino.js"></script>
+  <script src="js/dev.js"></script>
   <script src="js/main.js"></script>
 </body>
 </html>

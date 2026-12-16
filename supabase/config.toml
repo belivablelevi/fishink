@@ -1,0 +1,3 @@
+# Stripe cannot send a Supabase login, so the webhook checks Stripe's signature
+[functions.stripe-webhook]
+verify_jwt = false
